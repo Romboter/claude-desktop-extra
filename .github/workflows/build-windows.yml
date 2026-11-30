@@ -21,7 +21,7 @@ on:
         required: false
         default: ''
       publish:
-        description: 'Publish the zips as a GitHub release (tag windows-v<version>)'
+        description: 'Publish the zips as a GitHub release (tag windows-v<version>, or windows-v<version>-r<N> for a later build of the same version)'
         type: boolean
         default: false
   workflow_call:
@@ -65,6 +65,7 @@ jobs:
         arch: [x64, arm64]
     outputs:
       version: ${{ steps.build.outputs.version }}
+      revision: ${{ steps.rev.outputs.revision }}
       sha: ${{ steps.build.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -95,11 +96,41 @@ jobs:
           # runner image's Google Chrome themselves.
           for cat in core community windows; do bash "$src/scripts/run-feature-tests.sh" "$cat"; done
 
+      # Revision of this version: 1 for the first build, then 2, 3, ... for every
+      # later publish of the same version (tag windows-v<version>-r<N> for N > 1),
+      # so a forced rebuild is a new release the update notice can see. The build
+      # embeds it in the app (resources/cde-revision.txt).
+      - name: Revision
+        id: rev
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
+          WANT_VERSION: ${{ inputs.version }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          rev=1
+          if [ "$PUBLISH" = true ]; then
+            v="$WANT_VERSION"
+            if [ -z "$v" ]; then
+              v=$(curl -fsSL --retry 3 "https://downloads.claude.ai/releases/win32/${ARCH}/RELEASES" \
+                | sed '1s/^\xEF\xBB\xBF//; s/\r$//' \
+                | sed -n 's/^[0-9A-Fa-f]\{40\} AnthropicClaude-\(.*\)-full\.nupkg [0-9]*$/\1/p' | sort -V | tail -1)
+            fi
+            [ -n "$v" ] || { echo "::error::no version in Anthropic's RELEASES"; exit 1; }
+            last=$(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName -q '.[].tagName' \
+              | { grep -E "^windows-v${v//./\.}(-r[0-9]+)?$" || true; } \
+              | sed -E 's/^.*-r([0-9]+)$/\1/; t; s/.*/1/' | sort -n | tail -1)
+            [ -z "$last" ] || rev=$((last + 1))
+          fi
+          echo "revision=$rev" >> "$GITHUB_OUTPUT"
+
       - name: Build
         id: build
         env:
           ARCH: ${{ matrix.arch }}
           WANT_VERSION: ${{ inputs.version }}
+          CDE_REVISION: ${{ steps.rev.outputs.revision }}
         run: |
           set -euo pipefail
           args=(--arch "$ARCH" --out dist)
@@ -218,10 +249,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
+          REVISION: ${{ needs.build.outputs.revision }}
           SHA: ${{ needs.build.outputs.sha }}
         run: |
           set -euo pipefail
           tag="windows-v${VERSION}"
+          title="Claude Desktop Extra for Windows ${VERSION}"
+          if [ "$REVISION" -gt 1 ]; then tag="${tag}-r${REVISION}"; title="${title} (revision ${REVISION})"; fi
           notes="Portable Windows 11 build of Claude Desktop ${VERSION} with the claude-desktop-extra extras: profiles, themes, custom models, Code tab extras and more (Settings > Extra). Unzip and run Install.cmd. See docs/windows.md."
           if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber dist/*.zip dist/*.sha256
@@ -229,6 +263,6 @@ jobs:
             # --latest=false: "Latest" stays the Linux release, which the
             # pacman repo (releases/latest/download) and version-check read.
             gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$SHA" --latest=false \
-              --title "Claude Desktop Extra for Windows ${VERSION}" --notes "$notes" \
+              --title "$title" --notes "$notes" \
               dist/*.zip dist/*.sha256
           fi

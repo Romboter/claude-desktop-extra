@@ -307,6 +307,11 @@ python3 -I "$SCRIPT_DIR/asar_integrity.py" verify "$APP_TREE/claude.exe" "$APP_T
 # install layout; this build is portable.
 rm -f "$APP_TREE/squirrel.exe" "$APP_TREE/claude_ExecutionStub.exe"
 
+# Which build of this version this is (CDE_REVISION, set by the workflow when
+# it publishes; 1 when absent). The update notice reads it to tell a rebuild
+# of the same version from the one installed.
+echo "${CDE_REVISION:-1}" > "$RES/cde-revision.txt"
+
 # ---------------------------------------------------------------------------
 # 5. Package
 # ---------------------------------------------------------------------------

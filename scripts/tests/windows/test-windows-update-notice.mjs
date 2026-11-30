@@ -10,7 +10,7 @@
  * their callbacks and run by hand: the startup timer is fired once to prove the
  * path the app takes, the other checks call globalThis.__cdbWinUpdate.check().
  */
-import { readFileSync, mkdtempSync, existsSync, rmSync } from "node:fs";
+import { readFileSync, mkdtempSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +23,7 @@ let pass = 0, fail = 0;
 const ok = (c, n) => { if (c) { pass++; console.log("  ok   " + n); }
   else { fail++; console.log("  FAIL " + n); } };
 
-const PAGE = "https://github.com/stratosjl/claude-desktop-extra/releases/tag/";
+const PAGE = "https://github.com/Romboter/claude-desktop-extra/releases/tag/";
 const rel = (tag, extra) => Object.assign({ tag_name: tag, html_url: PAGE + tag, draft: false, prerelease: false }, extra || {});
 
 // One module instance. `answer` is what net.fetch resolves with (or an Error
@@ -50,7 +50,7 @@ function load(opts) {
   };
   const sandbox = {
     require: (m) => (m === "electron" ? electron : Module.createRequire(import.meta.url)(m)),
-    process: { platform: o.platform, env: o.env },
+    process: { platform: o.platform, env: o.env, resourcesPath: o.resourcesPath },
     console, JSON, String, Number, Array, Promise, Error, AbortController,
     setTimeout: (fn, ms) => { calls.timeouts.push({ fn, ms }); return { unref() {} }; },
     clearTimeout: () => {},
@@ -118,7 +118,7 @@ for (const platform of ["linux", "darwin"]) {
 
 // --- the page opened is built from the tag, never the API's html_url ---------------------------
 {
-  const evil = "https://github.com/stratosjl/claude-desktop-extra/releases/../../../evil/repo/releases/download/v1/setup.exe";
+  const evil = "https://github.com/Romboter/claude-desktop-extra/releases/../../../evil/repo/releases/download/v1/setup.exe";
   const m = load({ userData: freshUserData(), answer: releases([rel("windows-v5.0.0", { html_url: evil })]) });
   await tick();
   await m.check();
@@ -141,7 +141,7 @@ for (const platform of ["linux", "darwin"]) {
   const m = load({ userData: ud, answer: releases(list) });
   await tick();
   await m.check();
-  ok(m.calls.fetch.length === 1 && m.calls.fetch[0].url === "https://api.github.com/repos/stratosjl/claude-desktop-extra/releases?per_page=30",
+  ok(m.calls.fetch.length === 1 && m.calls.fetch[0].url === "https://api.github.com/repos/Romboter/claude-desktop-extra/releases?per_page=30",
      "reads this fork's release list");
   ok(m.calls.dialog.length === 1 && m.calls.dialog[0].message.includes("4.5100.2") && m.calls.dialog[0].detail.includes("4.4212.0"),
      "newer windows-v release: one dialog naming the new and the installed version");
@@ -169,6 +169,30 @@ for (const platform of ["linux", "darwin"]) {
   await tick();
   await m.check();
   ok(m.calls.dialog.length === 1, "4.1000.0 is newer than 4.999.0");
+}
+
+// --- revisions: windows-v<version>-rN is the Nth build of a version ---------------------------
+{
+  const resDir = (rev) => { const d = freshUserData(); if (rev) writeFileSync(join(d, "cde-revision.txt"), String(rev)); return d; };
+  const run = async (rev, tags) => {
+    const m = load({ version: "4.4212.0", resourcesPath: resDir(rev), userData: freshUserData(), answer: releases(tags.map((t) => rel(t))) });
+    await tick();
+    await m.check();
+    return m;
+  };
+  let m = await run(0, ["windows-v4.4212.0", "windows-v4.4212.0-r2"]);
+  ok(m.calls.dialog.length === 1 && m.calls.dialog[0].message.includes("4.4212.0-r2") &&
+     m.calls.dialog[0].detail.includes("You have 4.4212.0."), "no revision file = revision 1: -r2 of the same version is newer");
+  m = await run(1, ["windows-v4.4212.0", "windows-v4.4212.0-r2", "windows-v4.4212.0-r10"]);
+  ok(m.calls.dialog.length === 1 && m.calls.dialog[0].message.includes("4.4212.0-r10"), "revisions compare as numbers (r10 above r2)");
+  m = await run(2, ["windows-v4.4212.0", "windows-v4.4212.0-r2"]);
+  ok(m.calls.dialog.length === 0, "installed revision 2 is up to date with -r2");
+  m = await run(2, ["windows-v4.4212.0-r3"]);
+  ok(m.calls.dialog.length === 1 && m.calls.dialog[0].detail.includes("You have 4.4212.0-r2."), "installed revision 2: -r3 is newer");
+  m = await run("junk", ["windows-v4.4212.0"]);
+  ok(m.calls.dialog.length === 0, "an unreadable revision file counts as revision 1");
+  m = await run(3, ["windows-v4.4300.0"]);
+  ok(m.calls.dialog.length === 1, "a newer version beats any revision of the installed one");
 }
 
 // --- nothing to say ---------------------------------------------------------------------------
