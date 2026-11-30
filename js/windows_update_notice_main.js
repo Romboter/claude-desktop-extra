@@ -35,22 +35,31 @@
   var _fs = require("fs");
   var _path = require("path");
 
-  var REPO = "stratosjl/claude-desktop-extra";
+  var REPO = "Romboter/claude-desktop-extra";
   var RELEASES_URL = "https://api.github.com/repos/" + REPO + "/releases?per_page=30";
   var PAGE_PREFIX = "https://github.com/" + REPO + "/releases/";
   var FIRST_CHECK_MS = 60 * 1000;
   var INTERVAL_MS = 12 * 60 * 60 * 1000;
   var TIMEOUT_MS = 15 * 1000;
-  var TAG_RE = /^windows-v(\d+)\.(\d+)\.(\d+)$/;
+  // windows-v<version> is revision 1; windows-v<version>-rN is the Nth build of it.
+  var TAG_RE = /^windows-v(\d+)\.(\d+)\.(\d+)(?:-r(\d+))?$/;
 
   function log(m) { (globalThis.__cdbDiag || function () {})("[win-update] " + m); }
 
   function parseVersion(v) {
     var m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(v));
-    return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+    return m ? [Number(m[1]), Number(m[2]), Number(m[3]), installedRevision()] : null;
   }
+  // The build's own revision, written by build-windows.sh; 1 when absent.
+  function installedRevision() {
+    try {
+      var n = parseInt(_fs.readFileSync(_path.join(process.resourcesPath, "cde-revision.txt"), "utf8"), 10);
+      return n >= 1 ? n : 1;
+    } catch (e) { return 1; }
+  }
+  function label(v) { return v.slice(0, 3).join(".") + (v[3] > 1 ? "-r" + v[3] : ""); }
   function compare(a, b) {
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 4; i++) {
       if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
     }
     return 0;
@@ -65,7 +74,7 @@
       if (!r || r.draft || r.prerelease || typeof r.tag_name !== "string") return;
       var m = TAG_RE.exec(r.tag_name);
       if (!m) return;
-      var v = [Number(m[1]), Number(m[2]), Number(m[3])];
+      var v = [Number(m[1]), Number(m[2]), Number(m[3]), m[4] ? Number(m[4]) : 1];
       if (!best || compare(v, best.v) > 0) best = { v: v, tag: r.tag_name, url: PAGE_PREFIX + "tag/" + r.tag_name };
     });
     return best;
@@ -105,7 +114,7 @@
       if (!cur) { log("installed version " + installed + " is not X.Y.Z; not comparing"); return; }
       if (!n) { log("no windows-v release found"); return; }
       if (compare(n.v, cur) <= 0) { log("up to date (" + installed + "; newest release " + n.tag + ")"); return; }
-      var ver = n.v.join(".");
+      var ver = label(n.v);
       if (notifiedVersion() === ver) { log(n.tag + " is available; already shown once"); return; }
       recordNotified(ver);
       log(n.tag + " is available (installed " + installed + "): asking");
@@ -113,7 +122,7 @@
         type: "info",
         title: "Claude Desktop Extra",
         message: "Claude Desktop Extra " + ver + " for Windows is available",
-        detail: "You have " + installed + ". Download the new build from its release page, unzip it and " +
+        detail: "You have " + label(cur) + ". Download the new build from its release page, unzip it and " +
           "run Install.cmd: it replaces the app and keeps your profiles and settings.",
         buttons: ["Open download page", "Later"],
         defaultId: 0,

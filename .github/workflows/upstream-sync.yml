@@ -21,11 +21,13 @@ name: "Windows: Sync Upstream & Release"
 #                 force_build: Build Windows (build x64 + arm64, boot the x64
 #                 build on a Windows runner) from master and publish
 #                 windows-v<version>. A failed check publishes nothing.
-#      release  - merging the sync PR (the release-merged job, on the PR's
-#                 closed event) builds and publishes that merge commit. The PR
+#      release  - merging a PR (the release-merged job, on the PR's closed
+#                 event) builds and publishes that merge commit. The PR
 #                 already ran the same Build Windows checks before you merged,
-#                 so the result is known in advance. Only a MERGED PR from
-#                 sync/upstream in this repository qualifies.
+#                 so the result is known in advance. Only a MERGED PR whose
+#                 branch is in this repository qualifies (sync/upstream or
+#                 your own), and not one that changes only docs, *.md or
+#                 .github/.
 #   3. report   - on any failure, an issue with the run link and a prompt to
 #                 fix it with Claude (when Issues are enabled on the repo;
 #                 otherwise the run summary). GitHub also emails the failed run.
@@ -53,10 +55,15 @@ on:
         description: 'Rebuild and republish the Windows release even if nothing changed or the failure pause is on'
         type: boolean
         default: false
-  # Merging the sync PR is the approval: it builds and publishes what was merged.
+  # Merging a PR is the approval: it builds and publishes what was merged. A PR
+  # that changes only docs, markdown or .github/ does not release.
   pull_request:
     types: [closed]
     branches: [master]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - '.github/**'
 
 permissions:
   contents: read
@@ -175,7 +182,7 @@ jobs:
             | sed -n 's/^[0-9A-Fa-f]\{40\} AnthropicClaude-\(.*\)-full\.nupkg [0-9]*$/\1/p' | sort -V | tail -1)
           [ -n "$latest" ] || { echo "::error::no version in Anthropic's RELEASES"; exit 1; }
           published=$(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName -q '.[].tagName' \
-            | sed -n 's/^windows-v//p' | sort -V | tail -1)
+            | sed -n 's/^windows-v//p' | sed 's/-r[0-9][0-9]*$//' | sort -V | tail -1) # -rN revisions are not versions
           echo "latest=${latest}" >> "$GITHUB_OUTPUT"
           echo "published=${published}" >> "$GITHUB_OUTPUT"
           echo "Windows: Anthropic ${latest}, published ${published:-none}" >> "$GITHUB_STEP_SUMMARY"
@@ -229,14 +236,14 @@ jobs:
       publish: true
       ref: master
 
-  # The sync PR was merged: build and publish exactly the merge commit. Only a
-  # merged PR from sync/upstream in THIS repository qualifies; a fork cannot
-  # borrow the branch name, and a closed-but-unmerged PR does nothing.
+  # A PR was merged: build and publish exactly the merge commit. Only a merged
+  # PR whose branch is in THIS repository qualifies (a PR from another fork
+  # does nothing), and a closed-but-unmerged PR does nothing. Docs-only and
+  # .github-only PRs are filtered out by paths-ignore on the trigger.
   release-merged:
     if: >-
       github.event_name == 'pull_request'
       && github.event.pull_request.merged == true
-      && github.event.pull_request.head.ref == 'sync/upstream'
       && github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: write
