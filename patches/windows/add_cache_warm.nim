@@ -6,6 +6,9 @@
 # Community Features (key cacheWarm = {enabled, hours, rewrites}), read live through
 # globalThis.__cdbCacheWarmConfig() from js/extra_settings_main.js; absent or off = inert.
 #
+# After install it also seeds the warmer from the sessions' transcripts (js/cache_warm_seed.js), once,
+# 5 s later, so a restart does not forget a cache that is still alive.
+#
 # Two sub-patches, each anchor must match exactly once:
 #   A  the session-manager register function (found through its export key
 #      `_registerClaudeCodeSessionManager:()=>NAME`): after `VAR=E;` builds the policy helper
@@ -19,14 +22,20 @@ import std/[os, strutils]
 import regex
 
 const helper = staticRead("../../js/cache_warm.js")
+const seeds = staticRead("../../js/cache_warm_seed.js")
 
 const pokeText = "(cache keep-alive: reply with the single word ok)"
 proc diag(name: string): string =
   "globalThis.__cdbDiag?.(\"[cache-warm] \"+String(" & name & "))"
 
 proc installFor(manager: string): string =
-  "try{globalThis.__cdbCacheWarm?.stopAll();globalThis.__cdbCacheWarm=(" & helper &
+  "try{globalThis.__cdbCacheWarm?.stopAll();const __cdbCwS=(" & seeds &
+    ")({fs:require(\"node:fs\"),path:require(\"node:path\"),now:Date.now," &
+    "get userData(){return require(\"electron\").app.getPath(\"userData\")}," &
+    "get configDir(){return process.env.CLAUDE_CONFIG_DIR||require(\"node:path\").join(require(\"node:os\").homedir(),\".claude\")}});" &
+    "globalThis.__cdbCacheWarm=(" & helper &
     ")({now:Date.now,setTimer:(f,ms)=>{const t=setTimeout(f,ms);t.unref?.();return t}," &
+    "refine:i=>{const t=setTimeout(()=>{try{const c=__cdbCwS.one(i);if(c)globalThis.__cdbCacheWarm?.refine(i,c.usage,c.at)}catch(__cdbCwE4){" & diag("__cdbCwE4") & "}},3000);t.unref?.()}," &
     "clearTimer:t=>clearTimeout(t),config:()=>globalThis.__cdbCacheWarmConfig?.()??{enabled:false}," &
     "newUuid:()=>require(\"node:crypto\").randomUUID(),log:l=>globalThis.__cdbDiag?.(l)," &
     "isOff:i=>globalThis.__cdbCwIsOff?.(i)===true,changed:()=>globalThis.__cdbCwChanged?.()," &
@@ -36,6 +45,8 @@ proc installFor(manager: string): string =
     ".sendMessage(i,\"" & pokeText &
     "\",void 0,{origin:{kind:\"auto-continuation\"},initiator:\"cache-warm\",messageUuid:u})}});" &
     "{let n=0;const w=()=>globalThis.__cdbDiag?globalThis.__cdbDiag(\"[cache-warm] installed\"):n++<60&&setTimeout(w,500);w()}" &
+    "{const t=setTimeout(()=>{try{const L=__cdbCwS.load();for(const x of L)globalThis.__cdbCacheWarm?.seed(x.id,x.usage,x.at);" &
+    "globalThis.__cdbDiag?.(\"[cache-warm] seeded \"+L.length)}catch(__cdbCwE3){" & diag("__cdbCwE3") & "}},5000);t.unref?.()}" &
     "}catch(__cdbCwE1){" &
     diag("__cdbCwE1") & "}"
 

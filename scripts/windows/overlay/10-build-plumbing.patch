@@ -1,5 +1,5 @@
 diff --git a/patches/Makefile b/patches/Makefile
-index 4dca16d..f6ccc9c 100644
+index 4dca16d..2868821 100644
 --- a/patches/Makefile
 +++ b/patches/Makefile
 @@ -1,9 +1,10 @@
@@ -35,7 +35,7 @@ index 4dca16d..f6ccc9c 100644
 +
 +# Windows build only: usage with pace, session state and context (a UI+ port).
 +windows/add_usage_status: ../js/usage_status_main.js ../js/usage_status_page.js ../js/usage_status.css
-+windows/add_cache_warm: ../js/cache_warm.js
++windows/add_cache_warm: ../js/cache_warm.js ../js/cache_warm_seed.js
 +# Windows build only: follow and shimmer what Claude touches in the Files tab.
 +windows/add_files_activity: ../js/files_activity_main.js ../js/files_activity_page.js ../js/files_activity.css
 +
