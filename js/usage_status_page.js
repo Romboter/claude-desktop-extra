@@ -41,9 +41,14 @@
       cache: 'Cache warm',
       cacheOffInSettings: 'off in Settings',
       cacheNone: 'no cache seen',
-      cacheExpired: 'expired',
+      pokeLabel: 'cache keep-alive',
+      pokeSent: 'Sent',
+      pokeReplied: 'Claude replied',
+      cacheCold: (ago) => 'cold ' + ago,
+      justNow: 'just now',
+      cacheRewrite: (k) => 'rewrite ~' + k,
       cacheNotWarming: 'not warming',
-      cacheStopped: { 'time-cap': 'stopped: time limit', 'cost-cap': 'stopped: cost limit', cold: 'went cold', gone: 'session gone' },
+      cacheStopped: { 'time-cap': 'stopped: time limit', 'cost-cap': 'stopped: cost limit', gone: 'session gone' },
       cachePokes: (n) => n + (n === 1 ? ' poke' : ' pokes'),
       used: (percent) => percent + ' used',
       compact: 'Compact session',
@@ -65,9 +70,14 @@
       cache: 'Cache halten',
       cacheOffInSettings: 'aus in Einstellungen',
       cacheNone: 'kein Cache bekannt',
-      cacheExpired: 'abgelaufen',
+      pokeLabel: 'Cache gehalten',
+      pokeSent: 'Gesendet',
+      pokeReplied: 'Claude antwortete',
+      cacheCold: (ago) => 'kalt seit ' + ago,
+      justNow: 'eben',
+      cacheRewrite: (k) => 'Neuaufbau ~' + k,
       cacheNotWarming: 'wird nicht gehalten',
-      cacheStopped: { 'time-cap': 'gestoppt: Zeitlimit', 'cost-cap': 'gestoppt: Kostenlimit', cold: 'kalt geworden', gone: 'Sitzung weg' },
+      cacheStopped: { 'time-cap': 'gestoppt: Zeitlimit', 'cost-cap': 'gestoppt: Kostenlimit', gone: 'Sitzung weg' },
       cachePokes: (n) => n + ' Anst' + '\u00f6\u00dfe',
       used: (percent) => percent + ' genutzt',
       compact: 'Sitzung komprimieren',
@@ -352,6 +362,35 @@
     if (view) syncCacheRow();
   };
 
+  // The cold color: of the theme's Pro accent and brand accent, the one nearer to blue. Themes set
+  // them as an "H S% L%" triplet (or #rrggbb); a theme with neither cool keeps the Pro accent.
+  function parseTone(value) {
+    const v = String(value || '').trim();
+    let m = /^([\d.]+)\s+([\d.]+)%\s+([\d.]+)%/.exec(v);
+    if (m) return { h: Number(m[1]), s: Number(m[2]) / 100, css: 'hsl(' + v + ')' };
+    m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(v);
+    if (!m) return null;
+    const [r, g, b] = [m[1], m[2], m[3]].map((x) => parseInt(x, 16) / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+    let h = 0;
+    if (d) h = 60 * (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4);
+    return { h, s: d ? d / (1 - Math.abs(2 * l - 1)) : 0, css: v };
+  }
+  // 1 at blue (220 degrees), 0 opposite it; 0 for a grey.
+  function coolness(tone) {
+    if (!tone || tone.s < 0.2) return 0;
+    return 1 - Math.abs(((tone.h - 220 + 540) % 360) - 180) / 180;
+  }
+  function colorCold(row) {
+    const style = getComputedStyle(row);
+    const pro = parseTone(style.getPropertyValue('--accent-pro-100'));
+    const brand = parseTone(style.getPropertyValue('--accent-brand'));
+    const best = coolness(brand) > coolness(pro) + 0.05 ? brand : pro;
+    const css = best ? best.css : '';
+    if (row.style.getPropertyValue('--up-cold') === css) return;
+    if (css) row.style.setProperty('--up-cold', css); else row.style.removeProperty('--up-cold');
+  }
+
   function clock(ms) {
     const total = Math.max(0, Math.round(ms / 1000));
     const h = Math.floor(total / 3600);
@@ -400,9 +439,21 @@
     const ttlMs = info?.ttl === '1h' ? 3_600_000 : 300_000;
     let meta;
     let live = false;
+    let cold = false;
     if (!cw.master) meta = text.cacheOffInSettings;
     else if (left === null) meta = text.cacheNone;
-    else if (left <= 0) meta = (info.note && text.cacheStopped[info.note]) || text.cacheExpired;
+    else if (left <= 0) {
+      // Known cold: how long ago, and what the next message costs to rebuild the cache (the context
+      // at the write rate of its tier, in input tokens), so the cost is visible before sending.
+      cold = true;
+      const minutes = Math.floor(-left / 60000);
+      const ago = minutes < 1 ? text.justNow : text.hoursMinutes(Math.floor(minutes / 60), minutes % 60);
+      meta = (info.note && text.cacheStopped[info.note]) || text.cacheCold(ago);
+      if (info.context > 0) {
+        const tokens = info.context * (info.ttl === '1h' ? 2 : 1.25);
+        meta += ' \u00b7 ' + text.cacheRewrite(tokens >= 1000 ? Math.round(tokens / 1000) + 'k' : String(Math.round(tokens)));
+      }
+    }
     else {
       live = true;
       meta = clock(left);
@@ -421,7 +472,12 @@
     const fill = row.querySelector('.up-fill');
     if (fill.style.width !== width) fill.style.width = width;
     fill.classList.toggle('up-cw-off', off || !cw.master);
-    if (live && !stopped) cwTimer = setTimeout(syncCacheRow, 1000);
+    // Accent while plenty is left, warning below 40% of the lifetime, danger once a poke is due (the margin before the lapse).
+    const stage = !live ? '' : left <= (info.ttl === '1h' ? 300_000 : 60_000) ? 'low' : left / ttlMs <= 0.4 ? 'warn' : 'ok';
+    for (const name of ['ok', 'warn', 'low']) fill.classList.toggle('up-cw-' + name, stage === name);
+    row.classList.toggle('up-cw-cold', cold);
+    if (cold) colorCold(row);
+    if (!stopped && (live || cold)) cwTimer = setTimeout(syncCacheRow, live ? 1000 : 30000);
   }
 
   function syncSidebarContext() {
@@ -1010,6 +1066,90 @@
     else scroll.append(box);
   }
 
+  // Cache-warm pokes in the transcript: the warmer's keep-alive turn and its "ok" reply collapse to one
+  // summary line, "cache keep-alive >", while the warmer is on. A click opens a small bordered card with
+  // the two lines (sent, replied), like the app's own tool-call groups. Matched by the poke's own text, the
+  // rows by their data-perf-row kind (anchors read from the live page with a DevTools probe). The card is
+  // our own element inside the row's entry; the original message and the reply row stay hidden.
+  const POKE_TEXT = '(cache keep-alive: reply with the single word ok)';
+  const squash = (text) => text.replace(/\s+/g, ' ').trim();
+
+  function removePokes() {
+    document.querySelectorAll('.up-poke-card').forEach((card) => card.remove());
+    document.querySelectorAll('[data-up-poke]').forEach((row) => row.removeAttribute('data-up-poke'));
+  }
+
+  // What the reply row says without the screen-reader label, lower case ("Claude responded: okok" as text:
+  // the page repeats the answer for screen readers, so "ok" may come twice).
+  function answerOf(reply) {
+    const copy = reply.cloneNode(true);
+    copy.querySelectorAll('.sr-only, [data-find-omitted]').forEach((node) => node.remove());
+    return squash(copy.textContent).replace(/^[^:]{1,40}:\s*/, '').toLowerCase();
+  }
+
+  function collapsePokes() {
+    if (!cw.master) {
+      removePokes();
+      return;
+    }
+    const text = strings();
+    for (const row of document.querySelectorAll('[data-testid="transcript-row"][data-perf-row="human"]')) {
+      const bubble = row.querySelector('[data-testid="user-message"]');
+      if (bubble === null || squash(bubble.textContent) !== POKE_TEXT) {
+        if (row.hasAttribute('data-up-poke')) {
+          row.removeAttribute('data-up-poke');
+          row.querySelectorAll('.up-poke-card').forEach((card) => card.remove());
+        }
+        continue;
+      }
+      if (row.getAttribute('data-up-poke') !== 'ask') row.setAttribute('data-up-poke', 'ask');
+      const host = row.querySelector('[data-epitaxy-entry]') ?? row;
+      let card = host.querySelector(':scope > .up-poke-card');
+      if (!card) {
+        card = element('div', 'up-poke-card');
+        const head = element('button', 'up-poke-head');
+        head.type = 'button';
+        head.append(element('span', 'up-poke-label'), element('span', 'up-poke-chev'));
+        const body = element('div', 'up-poke-body');
+        body.append(element('div', 'up-poke-line up-poke-sent'), element('div', 'up-poke-line up-poke-replied'));
+        card.append(head, body);
+        host.append(card);
+      }
+      setText(card.querySelector('.up-poke-label'), text.pokeLabel);
+      setText(card.querySelector('.up-poke-sent'), text.pokeSent + ': ' + POKE_TEXT);
+      // Only an answer that is exactly "ok" goes with it (or one still arriving: nothing yet, "o");
+      // anything else stays visible as an ordinary message.
+      const reply = row.nextElementSibling;
+      const answer = reply && reply.getAttribute('data-perf-row') === 'assistant' ? answerOf(reply) : null;
+      const goes = answer !== null && /^(ok)*o?$/.test(answer);
+      if (reply && goes !== reply.hasAttribute('data-up-poke')) {
+        if (goes) reply.setAttribute('data-up-poke', 'reply');
+        else reply.removeAttribute('data-up-poke');
+      }
+      const replied = card.querySelector('.up-poke-replied');
+      replied.hidden = !goes;
+      if (goes) setText(replied, text.pokeReplied + ': ' + (answer === '' || answer === 'o' ? '...' : 'ok'));
+    }
+  }
+
+  document.addEventListener('click', (event) => {
+    const head = event.target instanceof Element ? event.target.closest('.up-poke-head') : null;
+    if (!head) return;
+    event.stopPropagation();
+    const card = head.closest('.up-poke-card');
+    if (card.hasAttribute('data-open')) card.removeAttribute('data-open');
+    else card.setAttribute('data-open', '');
+  }, { signal: stop.signal });
+
+  let poking = null;
+
+  function schedulePokes() {
+    poking ??= setTimeout(() => {
+      poking = null;
+      if (!stopped) collapsePokes();
+    }, 30);
+  }
+
   let marking = null;
 
   function scheduleMarkSessions() {
@@ -1127,6 +1267,7 @@
     enhancePopover();
     if (view) syncSidebarContext();
     scheduleMarkSessions();
+    schedulePokes();
     if (scheduled) return;
     scheduled = setTimeout(() => {
       scheduled = null;
@@ -1141,6 +1282,8 @@
   // A row's state changes in place too.
   observe(scheduleMarkSessions, document.body, { subtree: true, attributeFilter: ['data-kind', 'data-attention', 'aria-label', 'aria-current', 'data-selected'] });
 
+  // The reply streams into an existing row, which only changes its text.
+  observe(schedulePokes, document.body, { subtree: true, characterData: true });
   // Follow Claude's language setting right away.
   observe(render, document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   document.addEventListener('visibilitychange', () => document.hidden || refresh(), { signal: stop.signal });
@@ -1167,6 +1310,8 @@
     clearTimeout(scheduled);
     clearInterval(accountTimer);
     if (marking !== null) cancelAnimationFrame(marking);
+    clearTimeout(poking);
+    removePokes();
     widget?.remove();
     document.querySelectorAll('.up-context, .up-popover-pace, .up-time, .up-swatches').forEach((node) => node.remove());
     document.querySelectorAll('[data-up-menu]').forEach((node) => node.removeAttribute('data-up-menu'));

@@ -57,6 +57,12 @@
 
   const api = {
     turnEnded(id, usage, uuid) { try { ended(id, usage, uuid); } finally { notify(); } },
+    // After a restart: the last real API call of a session, read from its transcript (`at` = when
+    // it finished). Same path as a turn end, with that moment as "now". A live record wins.
+    seed(id, usage, at) {
+      if (sessions.has(id)) return;
+      try { ended(id, usage, undefined, at); } finally { notify(); }
+    },
     // Per-session switch: off stops the timer, on re-arms it while the cache still lives.
     setOff(id, isOff) {
       const st = sessions.get(id);
@@ -66,11 +72,24 @@
       }
       notify();
     },
+    // The cache lifetime counts from the START of the request, but a turn end only says when it
+    // finished. A moment later the transcript's call (its start time) corrects the expiry, earlier
+    // only, and only if it is the same call (same read and write counts as the record).
+    refine(id, usage, startedAt) {
+      const st = sessions.get(id);
+      if (!st || st.expiresAt === undefined || !TTL[st.ttl] || !(startedAt > 0)) return;
+      if (((usage && usage.cache_read_input_tokens) || 0) !== st.read || ((usage && usage.cache_creation_input_tokens) || 0) !== st.write) return;
+      const expiry = startedAt + TTL[st.ttl];
+      if (!(expiry < st.expiresAt)) return;
+      st.expiresAt = expiry;
+      if (st.handle !== undefined) { deps.clearTimer(st.handle); st.handle = undefined; arm(id, st, deps.now()); }
+      notify();
+    },
     // What the sidebar shows, by session id. `armed`: a poke is scheduled.
     snapshot() {
       const out = {};
       for (const [id, st] of sessions) {
-        out[id] = { expiresAt: st.expiresAt, ttl: st.ttl, pokes: st.pokes || 0, note: st.note, armed: st.handle !== undefined };
+        out[id] = { expiresAt: st.expiresAt, ttl: st.ttl, pokes: st.pokes || 0, note: st.note, armed: st.handle !== undefined, context: st.context };
       }
       return out;
     },
@@ -78,7 +97,7 @@
     size: () => sessions.size,
     stopAll() { for (const id of [...sessions.keys()]) drop(id); },
   };
-  function ended(id, usage, uuid) {
+  function ended(id, usage, uuid, at) {
       const cfg = deps.config();
       if (!cfg.enabled) { drop(id); return; }
       const total = ((usage && usage.input_tokens) || 0) + ((usage && usage.cache_read_input_tokens) || 0) +
@@ -95,7 +114,7 @@
       st.context = ((usage && usage.input_tokens) || 0) + st.read + st.write;
       if (split.ephemeral_1h_input_tokens > 0) st.tier = "1h";
       else if (split.ephemeral_5m_input_tokens > 0) st.tier = "5m";
-      const now = deps.now();
+      const now = at === undefined ? deps.now() : at;
       if (!isPoke || st.lastRealAt === undefined) { st.lastRealAt = now; st.spent = 0; st.pokes = 0; }
       // The observed tier wins over the env var: the server can downgrade a session to 5m.
       st.ttl = st.tier || (TTL[cfg.ttlEnv] ? cfg.ttlEnv : undefined);
@@ -107,7 +126,8 @@
       if (st.read === 0 && st.write === 0) { say(id, "skip(cold)", st); return; }
       st.expiresAt = now + TTL[st.ttl];
       st.note = undefined;
-      if (!off(id)) arm(id, st, now);
+      if (!off(id)) arm(id, st, deps.now()); // the timer runs on the real clock, `now` may be a seeded past moment
+      if (at === undefined) try { deps.refine?.(id); } catch (ignored) {} // a live turn: correct to the request start
   }
   return api;
 })

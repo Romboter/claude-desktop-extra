@@ -227,6 +227,50 @@ test("snapshot counts pokes and keeps the skip reason after expiry", async () =>
   const s = h.warm.snapshot().s; assert.equal(s.note, "time-cap"); assert.equal(s.pokes, 0);
 });
 
+test("seed: a live cache gets its expiry from the call's own time, and a poke is armed for it", () => {
+  const h = harness(); const at = h.now() - 20 * MIN;
+  h.warm.seed("s", usage(), at);
+  const s = h.warm.snapshot().s;
+  assert.equal(s.expiresAt, at + HOUR); assert.equal(s.ttl, "1h"); assert.equal(s.context, 100_502); assert.equal(s.armed, true);
+  assert.equal(dueIn(h), HOUR - 20 * MIN - 5 * MIN);
+});
+test("seed: a cache that already lapsed is recorded as cold (expiry in the past, context kept), nothing is sent", async () => {
+  const h = harness(); const at = h.now() - 90 * MIN;
+  h.warm.seed("s", usage(), at); await h.advance(0);
+  const s = h.warm.snapshot().s;
+  assert.equal(s.expiresAt, at + HOUR); assert.equal(s.note, "cold"); assert.equal(s.context, 100_502);
+  assert.equal(h.sent.length, 0);
+});
+test("seed: a record from a live turn end is not replaced", () => {
+  const h = harness(); h.warm.turnEnded("s", usage());
+  const expires = h.warm.snapshot().s.expiresAt;
+  h.warm.seed("s", usage(), h.now() - 30 * MIN);
+  assert.equal(h.warm.snapshot().s.expiresAt, expires);
+});
+test("seed: switch off in Settings seeds nothing", () => {
+  const h = harness({ enabled: false }); h.warm.seed("s", usage(), h.now());
+  assert.equal(h.warm.size(), 0);
+});
+
+test("refine: the request start of the same call moves the expiry earlier and re-arms; never later, never another call", () => {
+  const h = harness(); h.warm.turnEnded("s", usage());
+  const end = h.now(), at = end - 40_000;
+  assert.equal(h.warm.snapshot().s.expiresAt, end + HOUR);
+  h.warm.refine("s", usage({ cache_read_input_tokens: 5 }), at);
+  assert.equal(h.warm.snapshot().s.expiresAt, end + HOUR, "a different call is ignored");
+  h.warm.refine("s", usage(), end + 40_000);
+  assert.equal(h.warm.snapshot().s.expiresAt, end + HOUR, "a later start never extends the cache");
+  h.warm.refine("s", usage(), at);
+  assert.equal(h.warm.snapshot().s.expiresAt, at + HOUR); assert.equal(h.timers.size, 1);
+  assert.equal(dueIn(h), HOUR - 5 * MIN - 40_000);
+  h.warm.refine("nope", usage(), at);
+});
+test("a live turn end asks for the correction", () => {
+  const asked = []; const h = harness({}, undefined, { refine: id => asked.push(id) });
+  h.warm.turnEnded("s", usage()); h.warm.seed("t", usage(), h.now() - MIN);
+  assert.deepEqual(asked, ["s"], "seeded records do not ask");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { await fn(); console.log("ok   " + name); }

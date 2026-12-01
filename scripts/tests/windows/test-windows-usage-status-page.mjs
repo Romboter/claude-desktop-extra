@@ -58,7 +58,7 @@ const FETCHES = {
 
 function fixture(runs, fetchKind, probe, extra = "") {
   const scripts = runs.map((enabled) =>
-    `<script>var __CDB_USAGE_STATUS_OPTS={enabled:${enabled}};${PAGE.replace(/<\/script/g, "<\\/script")}</script>`).join("\n");
+    `<script>var __CDB_USAGE_STATUS_OPTS=${typeof enabled === "object" ? JSON.stringify(enabled) : "{enabled:" + enabled + "}"};${PAGE.replace(/<\/script/g, "<\\/script")}</script>`).join("\n");
   return `<!doctype html><html lang="en"><head><style>${CSS}</style></head><body>
 <div class="dframe-nav-scroll" style="width:260px">
   <div><button type="button"><span>More</span></button></div>
@@ -176,6 +176,25 @@ run("cache-warm-row", [true], "ok",
    ok(/not warming/.test(row().querySelector(".up-meta").textContent) && !row().querySelector(".up-cw-toggle").classList.contains("up-cw-on"), "cache row: shows not warming");
    window.__cdbCwPush({ master: true, off: [], sessions: { local_x: { expiresAt: Date.now() - 1000, ttl: "1h", pokes: 0, note: "time-cap" } } });
    ok(row().querySelector(".up-meta").textContent === "stopped: time limit", "cache row: expired with the stop reason");
+   ok(row().classList.contains("up-cw-cold"), "cache row: cold class when expired");
+   window.__cdbCwPush({ master: true, off: [], sessions: { local_x: { expiresAt: Date.now() - 12.5 * 60000, ttl: "1h", pokes: 0, context: 150000 } } });
+   ok(row().querySelector(".up-meta").textContent === "cold 12 min · rewrite ~300k", "cache row: cold time and rewrite cost (" + row().querySelector(".up-meta").textContent + ")");
+   window.__cdbCwPush({ master: true, off: [], sessions: { local_x: { expiresAt: Date.now() - 10000, ttl: "5m", pokes: 0, context: 40000 } } });
+   ok(row().querySelector(".up-meta").textContent === "cold just now · rewrite ~50k", "cache row: 5m tier rate and just now (" + row().querySelector(".up-meta").textContent + ")");
+   window.__cdbCwPush({ master: true, off: [], sessions: { local_x: { expiresAt: Date.now() + 600000, ttl: "1h", pokes: 0 } } });
+   ok(!row().classList.contains("up-cw-cold"), "cache row: not cold while live");
+   var tone = function (pro, brand) { var root = document.documentElement.style; root.setProperty("--accent-pro-100", pro); root.setProperty("--accent-brand", brand); window.__cdbCwPush({ master: true, off: [], sessions: { local_x: { expiresAt: Date.now() - 60000, ttl: "1h", pokes: 0 } } }); return row().style.getPropertyValue("--up-cold"); };
+   ok(tone("20 80% 50%", "210 70% 55%") === "hsl(210 70% 55%)", "cold color: the cooler brand accent beats a warm Pro accent (" + row().style.getPropertyValue("--up-cold") + ")");
+   ok(tone("210 70% 55%", "20 80% 50%") === "hsl(210 70% 55%)", "cold color: a cool Pro accent is kept");
+   ok(tone("20 80% 50%", "40 70% 50%") === "hsl(20 80% 50%)", "cold color: both warm keeps the Pro accent");
+   ok(tone("20 80% 50%", "#3366cc") === "#3366cc", "cold color: a #rrggbb brand accent is read too");
+   ok(tone("190 60% 50%", "230 60% 50%") === "hsl(230 60% 50%)", "cold color: nearer blue wins between two cool ones");
+   document.documentElement.style.removeProperty("--accent-pro-100"); document.documentElement.style.removeProperty("--accent-brand");
+   var stage = function (ms, ttl) { window.__cdbCwPush({ master: true, off: [], sessions: { local_x: { expiresAt: Date.now() + ms, ttl: ttl, pokes: 0 } } }); var f = row().querySelector(".up-fill"); return ["ok", "warn", "low"].filter(function (n) { return f.classList.contains("up-cw-" + n); }).join(); };
+   ok(stage(50 * 60000, "1h") === "ok" && stage(20 * 60000, "1h") === "warn" && stage(4 * 60000, "1h") === "low", "cache row: bar accent, warning, danger by time left (1h)");
+   ok(stage(4 * 60000, "5m") === "ok" && stage(110000, "5m") === "warn" && stage(50000, "5m") === "low", "cache row: stages follow the 5m tier");
+   window.__cdbCwPush({ master: true, off: ["local_x"], sessions: { local_x: { expiresAt: Date.now() + 50 * 60000, ttl: "1h", pokes: 0 } } });
+   ok(row().querySelector(".up-fill").classList.contains("up-cw-off"), "cache row: switched off keeps the muted bar class");
    window.__cdbCwPush({ master: true, off: [], sessions: {} });
    ok(row().querySelector(".up-meta").textContent === "no cache seen", "cache row: no cache seen");
    console.log = log;`,
@@ -185,6 +204,55 @@ run("cache-warm-row", [true], "ok",
 </script>`);
 run("popover-off", [true, false], "ok",
   `ok(${q(".up-context, .up-popover-pace, .up-time")} === 0, "popover: teardown removes context, pace and time lines");`, POPOVER);
+
+// Cache-warm pokes in the transcript collapse while the warmer is on (anchors read from the live page).
+const POKE = "(cache keep-alive: reply with the single word ok)";
+// The real rows carry a Tailwind class that sets display, which an attribute rule of ours must beat.
+const row = (kind, id, inner) => `<div class="flow-root" data-testid="transcript-row" data-perf-row="${kind}" id="${id}">${inner}</div>`;
+const human = (id, text, label = "") =>
+  row("human", id, `${label}<div data-epitaxy-entry><div data-take-back-entry><div data-testid="user-message"><p>${text}</p></div></div></div>`);
+const assistant = (id, inner) => row("assistant", id, inner);
+const POKE_ROWS = `<style>.flow-root { display: flow-root; }</style><div data-testid="transcript-rows">` +
+  human("h1", "What is up") +
+  assistant("a1", `<h3 class="sr-only">Claude responded:</h3><p>Fine</p>`) +
+  human("h2", POKE, `<h3 class="sr-only" data-find-omitted>You said: ${POKE}</h3>`) +
+  assistant("a2", `<h3 class="sr-only">Claude responded: ok</h3><p>ok</p>`) +
+  human("h3", POKE) +
+  assistant("a3", `<p>ok, and here is a lot more</p>`) +
+  human("h4", `quote: ${POKE} is what the warmer sends`) +
+  human("h5", POKE) +
+  assistant("a5", `<p id="a5p"> </p>`) +
+  human("h6", POKE) +
+  assistant("a6", `<p id="a6p"> </p>`) +
+  `</div>` +
+  `<script>setTimeout(function () { document.getElementById("a5p").firstChild.nodeValue = "ok"; document.getElementById("a6p").firstChild.nodeValue = "Not ok, explaining"; }, 300);</script>`;
+run("poke-collapse", [{ enabled: true, cw: { master: true, off: [], sessions: {} } }], "ok",
+  `var at = (id) => document.getElementById(id).getAttribute("data-up-poke");
+   var um = (id) => document.getElementById(id).querySelector("[data-testid=user-message]");
+   var card = (id) => document.getElementById(id).querySelector(".up-poke-card");
+   ok(at("h2") === "ask" && at("a2") === "reply", "poke turn and its ok reply are marked");
+   ok(at("h1") === null && at("a1") === null && at("h4") === null, "ordinary messages and a mere quote are left alone");
+   ok(at("h3") === "ask" && at("a3") === null, "a longer answer stays visible");
+   ok(card("h1") === null && card("h4") === null && card("h2") !== null, "only a poke row gets the summary card");
+   ok(um("h2").getBoundingClientRect().height === 0 && getComputedStyle(document.getElementById("a2")).display === "none", "collapsed: the poke message and the ok reply are hidden");
+   ok(um("h1").getBoundingClientRect().height > 0 && getComputedStyle(document.getElementById("a3")).display !== "none", "other messages stay visible");
+   ok(card("h2").querySelector(".up-poke-label").textContent === "cache keep-alive", "summary line label");
+   ok(getComputedStyle(card("h2").querySelector(".up-poke-chev"), "::before").content.indexOf(String.fromCharCode(0x203a)) > 0, "with a chevron");
+   ok(getComputedStyle(card("h2").querySelector(".up-poke-body")).display === "none", "the card is closed at first");
+   card("h2").querySelector(".up-poke-head").click();
+   var body = card("h2").querySelector(".up-poke-body");
+   ok(getComputedStyle(body).display === "block" && body.textContent.indexOf("Sent: ${POKE}") >= 0 && body.textContent.indexOf("Claude replied: ok") >= 0, "a click opens the card with the sent and replied lines (" + body.textContent + ")");
+   ok(getComputedStyle(body).borderTopWidth !== "0px", "the card has a border");
+   card("h2").querySelector(".up-poke-head").click();
+   ok(getComputedStyle(card("h2").querySelector(".up-poke-body")).display === "none", "a second click closes it");
+   ok(card("h3").querySelector(".up-poke-replied").hidden === true, "no replied line when the answer was not ok");
+   ok(at("a5") === "reply" && card("h5").querySelector(".up-poke-replied").hidden === false, "a reply that streams in as ok joins the card (text change only)");
+   ok(at("a6") === null && card("h6").querySelector(".up-poke-replied").hidden === true && getComputedStyle(document.getElementById("a6")).display !== "none", "a reply that turns out longer is shown again (" + at("a6") + "," + card("h6").querySelector(".up-poke-replied").hidden + "," + getComputedStyle(document.getElementById("a6")).display + "," + JSON.stringify(document.getElementById("a6p").firstChild.nodeValue) + "," + JSON.stringify(document.getElementById("a6").textContent) + ")");`,
+  POKE_ROWS);
+run("poke-collapse-off", [{ enabled: true, cw: { master: false, off: [], sessions: {} } }], "ok",
+  `ok(document.querySelectorAll("[data-up-poke], .up-poke-card").length === 0, "warmer off: nothing is collapsed");`,
+  POKE_ROWS);
+
 
 rmSync(dir, { recursive: true, force: true });
 console.log(`\n${pass} passed, ${fail} failed`);

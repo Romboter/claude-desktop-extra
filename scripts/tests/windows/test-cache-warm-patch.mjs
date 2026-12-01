@@ -9,6 +9,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import vm from "node:vm";
+import * as fsMod from "node:fs";
+import * as pathMod from "node:path";
+import * as osMod from "node:os";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const binary = join(ROOT, "patches/windows/add_cache_warm");
@@ -29,12 +32,17 @@ const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
 function load(text, extra = {}) {
-  const timers = [], diag = [], sent = [], logs = [];
+  const timers = [], seedTimers = [], diag = [], sent = [], logs = [];
   const sandbox = {
-    setTimeout: (fn, ms) => { const t = { fn, ms, unref() {} }; timers.push(t); return t; },
+    // The one-off 5 s transcript seeding is kept apart from the warmer's own timers.
+    setTimeout: (fn, ms) => { const t = { fn, ms, unref() {} }; (ms === 5000 || ms === 3000 ? seedTimers : timers).push(t); return t; },
     clearTimeout: t => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); },
-    require: id => { assert.equal(id, "node:crypto"); return { randomUUID: () => "uuid-1" }; },
-    Date, Promise, globalThis: undefined, ...extra,
+    require: id => {
+      if (id === "node:crypto") return { randomUUID: () => "uuid-1" };
+      const mods = extra.modules || { "node:fs": fsMod, "node:path": pathMod, "node:os": osMod, electron: { app: { getPath: () => osMod.tmpdir() } } };
+      assert.ok(id in mods, "unexpected require " + id); return mods[id];
+    },
+    Date, Promise, Buffer, globalThis: undefined, process: { env: {} }, ...extra.sandbox,
   };
   sandbox.globalThis = sandbox; sandbox.__cdbDiag = line => diag.push(line);
   vm.runInNewContext(text, sandbox);
@@ -42,7 +50,7 @@ function load(text, extra = {}) {
     async getSession() { return manager.view; }, view: { isArchived: false, isRunning: false, turnRunning: false },
     async sendMessage(...args) { sent.push(args); return { delivered: true }; },
   };
-  return { sandbox, timers, diag, sent, manager, logs };
+  return { sandbox, timers, seedTimers, diag, sent, manager, logs };
 }
 const usage = { input_tokens: 2, cache_read_input_tokens: 100000, cache_creation_input_tokens: 500,
   cache_creation: { ephemeral_1h_input_tokens: 500, ephemeral_5m_input_tokens: 0 } };
@@ -52,7 +60,7 @@ test("applies, is idempotent, and reports already present", () => {
   const first = run(fixture); assert.equal(first.status, 0, first.stderr);
   assert.match(first.text, /function c5t\(e\)\{hb=e;try\{/); assert.match(first.text, /__cdbCacheWarm/);
   const catches = [...first.text.matchAll(/catch\((__cdbCw\w+)\)/g)].map(m => m[1]);
-  assert.equal(catches.length, 2); assert.equal(new Set(catches).size, 2, "the build's check rejects one injected name used in two chunk parts");
+  assert.equal(catches.length, 4); assert.equal(new Set(catches).size, 4, "the build's check rejects one injected name used in two chunk parts");
   const second = run(first.text); assert.equal(second.status, 0, second.stderr);
   assert.equal(second.text, first.text); assert.match(second.stdout, /already present/);
 });
@@ -97,7 +105,7 @@ test("a healthy result with no pending cycle arms nothing (upstream returns earl
 });
 test("a poke's own turn (the cycle carries the poke's messageUuid) does not reset the caps", async () => {
   let clock = 1_000_000;
-  const w = load(run(fixture).text, { Date: { now: () => clock } });
+  const w = load(run(fixture).text, { sandbox: { Date: { now: () => clock } } });
   w.sandbox.__cdbCacheWarmConfig = () => ({ enabled: true, hours: 3, rewrites: 0 });
   w.sandbox.c5t(w.manager);
   w.sandbox.Ti({ sessionId: "s", pendingCycle: { userMessageUuid: "real" } }, healthy);
@@ -133,6 +141,69 @@ test("a throwing config cannot break the turn end", () => {
   w.sandbox.c5t(w.manager);
   assert.equal(w.sandbox.Ti({ sessionId: "s", pendingCycle: { userMessageUuid: "u1" } }, healthy), "orig:u1");
   assert.ok(w.diag.some(l => /^\[cache-warm\] .*boom/.test(l)), JSON.stringify(w.diag));
+});
+
+test("seeding: 5 s after install, a session's transcript tail restores its cache expiry", async () => {
+  const base = mkdtempSync(join(tmpdir(), "cache-warm-seed-")), now = Date.now();
+  const userData = join(base, "ud"), config = join(base, "cfg"), cwd = "C:\\work\\my.proj";
+  const dirIn = join(userData, "claude-code-sessions", "a", "b"), slug = join(config, "projects", "C--work-my-proj");
+  fsMod.mkdirSync(dirIn, { recursive: true }); fsMod.mkdirSync(slug, { recursive: true });
+  const rec = (id, cli, extra = {}) => writeFileSync(join(dirIn, id + ".json"), JSON.stringify({ sessionId: id, cliSessionId: cli, cwd, isArchived: false, ...extra }));
+  rec("local_live", "cli-live"); rec("local_arch", "cli-arch", { isArchived: true }); rec("local_none", "cli-none");
+  const line = (o) => JSON.stringify(o) + "\n";
+  const asst = (min, u, extra = {}) => line({ type: "assistant", timestamp: new Date(now - min * 60000).toISOString(), message: { usage: u }, ...extra });
+  const apiReq = (min) => line({ type: "api-request", timestamp: new Date(now - min * 60000).toISOString(), id: "a" + min });
+  const sub = { input_tokens: 1, cache_read_input_tokens: 9, cache_creation_input_tokens: 0, cache_creation: { ephemeral_5m_input_tokens: 1 } };
+  writeFileSync(join(slug, "cli-live.jsonl"), "x".repeat(2000000) + "\n" + asst(40, usage, { requestId: "r1" }) + apiReq(25.5) + asst(25.2, usage, { requestId: "r2" }) + asst(25, usage, { requestId: "r2" }) +
+    asst(1, sub, { isSidechain: true }) + line({ type: "user", timestamp: new Date(now).toISOString() }));
+  writeFileSync(join(slug, "cli-arch.jsonl"), asst(5, usage));
+  const w = load(run(fixture).text, {
+    sandbox: { Date: { now: () => now, parse: Date.parse }, process: { env: { CLAUDE_CONFIG_DIR: config } } },
+    modules: { "node:fs": fsMod, "node:path": pathMod, "node:os": osMod, electron: { app: { getPath: () => userData } } },
+  });
+  w.sandbox.__cdbCacheWarmConfig = () => ({ enabled: true, hours: 3, rewrites: 1 });
+  w.sandbox.c5t(w.manager);
+  assert.equal(w.seedTimers.length, 1); assert.equal(w.seedTimers[0].ms, 5000);
+  w.seedTimers[0].fn();
+  const snap = w.sandbox.__cdbCacheWarm.snapshot();
+  assert.deepEqual(Object.keys(snap), ["local_live"], JSON.stringify([snap, w.diag]));
+  assert.equal(snap.local_live.ttl, "1h");
+  assert.equal(snap.local_live.expiresAt, now - 25.5 * 60000 + 3600000, "the last main-thread call's REQUEST START + 1 h; the sidechain line is ignored");
+  assert.equal(snap.local_live.context, 100502);
+  assert.ok(w.diag.includes("[cache-warm] seeded 1"), JSON.stringify(w.diag));
+  assert.ok(w.timers.length === 1, "armed one poke timer for the live cache");
+  rmSync(base, { recursive: true, force: true });
+});
+test("a live turn is corrected to its request start by the transcript a moment later", () => {
+  const base = mkdtempSync(join(tmpdir(), "cache-warm-refine-")), now = Date.now();
+  const userData = join(base, "ud"), config = join(base, "cfg"), cwd = "C:\\work\\p";
+  const dirIn = join(userData, "claude-code-sessions", "a", "b"), slug = join(config, "projects", "C--work-p");
+  fsMod.mkdirSync(dirIn, { recursive: true }); fsMod.mkdirSync(slug, { recursive: true });
+  writeFileSync(join(dirIn, "local_live.json"), JSON.stringify({ sessionId: "local_live", cliSessionId: "cli-live", cwd, isArchived: false }));
+  const at = (sec) => new Date(now - sec * 1000).toISOString();
+  const jl = (o) => JSON.stringify(o) + "\n";
+  writeFileSync(join(slug, "cli-live.jsonl"), jl({ type: "api-request", timestamp: at(45), id: "a" }) +
+    jl({ type: "assistant", timestamp: at(1), requestId: "r", message: { usage } }));
+  const w = load(run(fixture).text, {
+    sandbox: { Date: { now: () => now, parse: Date.parse }, process: { env: { CLAUDE_CONFIG_DIR: config } } },
+    modules: { "node:fs": fsMod, "node:path": pathMod, "node:os": osMod, electron: { app: { getPath: () => userData } } },
+  });
+  w.sandbox.__cdbCacheWarmConfig = () => ({ enabled: true, hours: 3, rewrites: 1 });
+  w.sandbox.c5t(w.manager);
+  w.sandbox.Ti({ sessionId: "local_live", pendingCycle: {} }, healthy);
+  assert.equal(w.sandbox.__cdbCacheWarm.snapshot().local_live.expiresAt, now + 3600000, "first: counted from the turn end");
+  const refine = w.seedTimers.find(t => t.ms === 3000); assert.ok(refine, "a correction is scheduled");
+  refine.fn();
+  assert.equal(w.sandbox.__cdbCacheWarm.snapshot().local_live.expiresAt, now - 45000 + 3600000, "then from the request start");
+  rmSync(base, { recursive: true, force: true });
+});
+test("seeding: a broken session folder is contained (seeded 0, nothing thrown)", () => {
+  const w = load(run(fixture).text, {
+    modules: { "node:fs": fsMod, "node:path": pathMod, "node:os": osMod, electron: { app: { getPath: () => { throw new Error("nope"); } } } },
+  });
+  w.sandbox.__cdbCacheWarmConfig = () => ({ enabled: true, hours: 3, rewrites: 1 });
+  w.sandbox.c5t(w.manager); w.seedTimers[0].fn();
+  assert.ok(w.diag.includes("[cache-warm] seeded 0"), JSON.stringify(w.diag));
 });
 
 let failed = 0;
