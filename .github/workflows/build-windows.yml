@@ -57,8 +57,29 @@ env:
   ASAR_VERSION: 3.4.1
 
 jobs:
-  build:
+  # The build prefers the self-hosted runner on atl-romboter (docs/windows.md) and falls back to a
+  # GitHub-hosted one when that runner is offline, so a powered-off server never leaves builds queued.
+  # Listing runners needs repository admin rights, which GITHUB_TOKEN lacks: the fine-grained token
+  # secret RUNNER_CHECK_TOKEN (Administration: read, this repository only) provides them. Without it,
+  # or on any API error, the fallback is used.
+  pick-runner:
     runs-on: ubuntu-24.04
+    outputs:
+      labels: ${{ steps.pick.outputs.labels }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_CHECK_TOKEN }}
+        run: |
+          labels='["ubuntu-24.04"]'
+          online=$(gh api "repos/${{ github.repository }}/actions/runners"             --jq '[.runners[] | select(.status == "online" and ([.labels[].name] | index("cde-build")))] | length' 2>/dev/null || echo 0)
+          [ "${online:-0}" -gt 0 ] && labels='["self-hosted","cde-build"]'
+          echo "labels=$labels" >> "$GITHUB_OUTPUT"
+          echo "build runner: $labels"
+
+  build:
+    needs: pick-runner
+    runs-on: ${{ fromJSON(needs.pick-runner.outputs.labels) }}
     strategy:
       fail-fast: false
       matrix:
