@@ -222,8 +222,20 @@ const POKE_ROWS = `<style>.flow-root { display: flow-root; }</style><div data-te
   human("h4", `quote: ${POKE} is what the warmer sends`) +
   human("h5", POKE) +
   assistant("a5", `<p id="a5p"> </p>`) +
+  human("h5b", "Thanks") +
+  assistant("a5b", `<p>Welcome</p>`) +
   human("h6", POKE) +
   assistant("a6", `<p id="a6p"> </p>`) +
+  human("h7", POKE) +
+  assistant("a7", `<p>ok</p>`) +
+  human("h8", POKE) +
+  assistant("a8", `<p>ok</p>`) +
+  human("h9", POKE) +
+  assistant("a9", `<p>ok</p>`) +
+  human("h10", "Next") +
+  assistant("a10", `<p>Sure</p>`) +
+  human("h11", POKE) +
+  assistant("a11", `<p>ok</p>`) +
   `</div>` +
   `<script>setTimeout(function () { document.getElementById("a5p").firstChild.nodeValue = "ok"; document.getElementById("a6p").firstChild.nodeValue = "Not ok, explaining"; }, 300);</script>`;
 run("poke-collapse", [{ enabled: true, cw: { master: true, off: [], sessions: {} } }], "ok",
@@ -247,7 +259,12 @@ run("poke-collapse", [{ enabled: true, cw: { master: true, off: [], sessions: {}
    ok(getComputedStyle(card("h2").querySelector(".up-poke-body")).display === "none", "a second click closes it");
    ok(card("h3").querySelector(".up-poke-replied").hidden === true, "no replied line when the answer was not ok");
    ok(at("a5") === "reply" && card("h5").querySelector(".up-poke-replied").hidden === false, "a reply that streams in as ok joins the card (text change only)");
-   ok(at("a6") === null && card("h6").querySelector(".up-poke-replied").hidden === true && getComputedStyle(document.getElementById("a6")).display !== "none", "a reply that turns out longer is shown again (" + at("a6") + "," + card("h6").querySelector(".up-poke-replied").hidden + "," + getComputedStyle(document.getElementById("a6")).display + "," + JSON.stringify(document.getElementById("a6p").firstChild.nodeValue) + "," + JSON.stringify(document.getElementById("a6").textContent) + ")");`,
+   ok(at("a6") === null && card("h6").querySelector(".up-poke-replied").hidden === true && getComputedStyle(document.getElementById("a6")).display !== "none", "a reply that turns out longer is shown again (" + at("a6") + "," + card("h6").querySelector(".up-poke-replied").hidden + "," + getComputedStyle(document.getElementById("a6")).display + "," + JSON.stringify(document.getElementById("a6p").firstChild.nodeValue) + "," + JSON.stringify(document.getElementById("a6").textContent) + ")");
+   ok(at("h7") === "ask" && at("h8") === "follow" && at("h9") === "follow" && at("a8") === "reply", "back-to-back pokes: later ones hide whole");
+   ok(getComputedStyle(document.getElementById("h8")).display === "none" && card("h8") === null, "a follower row is hidden and has no card");
+   ok(card("h7").querySelector(".up-poke-label").textContent === "cache keep-alive ×3" && card("h7").querySelector(".up-poke-replied").textContent === "Claude replied ×3: ok", "the first card counts the run (" + card("h7").textContent + ")");
+   ok(at("h10") === null && at("h11") === "ask" && card("h11").querySelector(".up-poke-label").textContent === "cache keep-alive", "a visible message ends the run; the next poke starts its own card");
+   ok(at("h6") === "ask" && at("h7") === "ask", "a poke after a visible (non-ok) reply starts a new run");`,
   POKE_ROWS);
 run("poke-collapse-off", [{ enabled: true, cw: { master: false, off: [], sessions: {} } }], "ok",
   `ok(document.querySelectorAll("[data-up-poke], .up-poke-card").length === 0, "warmer off: nothing is collapsed");`,

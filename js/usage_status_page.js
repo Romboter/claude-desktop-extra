@@ -1093,6 +1093,19 @@
       return;
     }
     const text = strings();
+    // A run of back-to-back pokes (each directly after the previous one's hidden "ok") folds into the
+    // first one's card, which counts them; the later rows hide whole. A visible message ends the run.
+    let lead = null, prev = null, sent = 0, replied = 0;
+    const show = () => {
+      if (!lead) return;
+      const card = lead.querySelector('.up-poke-card');
+      const x = sent > 1 ? ' \u00d7' + sent : '';
+      setText(card.querySelector('.up-poke-label'), text.pokeLabel + x);
+      setText(card.querySelector('.up-poke-sent'), text.pokeSent + x + ': ' + POKE_TEXT);
+      const el = card.querySelector('.up-poke-replied');
+      el.hidden = replied === 0;
+      if (replied) setText(el, text.pokeReplied + (replied > 1 ? ' \u00d7' + replied : '') + ': ok');
+    };
     for (const row of document.querySelectorAll('[data-testid="transcript-row"][data-perf-row="human"]')) {
       const bubble = row.querySelector('[data-testid="user-message"]');
       if (bubble === null || squash(bubble.textContent) !== POKE_TEXT) {
@@ -1102,34 +1115,39 @@
         }
         continue;
       }
-      if (row.getAttribute('data-up-poke') !== 'ask') row.setAttribute('data-up-poke', 'ask');
-      const host = row.querySelector('[data-epitaxy-entry]') ?? row;
-      let card = host.querySelector(':scope > .up-poke-card');
-      if (!card) {
-        card = element('div', 'up-poke-card');
-        const head = element('button', 'up-poke-head');
-        head.type = 'button';
-        head.append(element('span', 'up-poke-label'), element('span', 'up-poke-chev'));
-        const body = element('div', 'up-poke-body');
-        body.append(element('div', 'up-poke-line up-poke-sent'), element('div', 'up-poke-line up-poke-replied'));
-        card.append(head, body);
-        host.append(card);
-      }
-      setText(card.querySelector('.up-poke-label'), text.pokeLabel);
-      setText(card.querySelector('.up-poke-sent'), text.pokeSent + ': ' + POKE_TEXT);
       // Only an answer that is exactly "ok" goes with it (or one still arriving: nothing yet, "o");
-      // anything else stays visible as an ordinary message.
+      // anything else stays visible as an ordinary message, and its poke keeps a card of its own.
       const reply = row.nextElementSibling;
       const answer = reply && reply.getAttribute('data-perf-row') === 'assistant' ? answerOf(reply) : null;
       const goes = answer !== null && /^(ok)*o?$/.test(answer);
+      const follow = goes && lead !== null && prev !== null && row.previousElementSibling === prev;
+      if (!follow) { show(); lead = row; sent = 0; replied = 0; }
+      sent++;
+      if (follow) {
+        row.setAttribute('data-up-poke', 'follow');
+        row.querySelectorAll('.up-poke-card').forEach((card) => card.remove());
+      } else {
+        if (row.getAttribute('data-up-poke') !== 'ask') row.setAttribute('data-up-poke', 'ask');
+        const host = row.querySelector('[data-epitaxy-entry]') ?? row;
+        if (!host.querySelector(':scope > .up-poke-card')) {
+          const card = element('div', 'up-poke-card');
+          const head = element('button', 'up-poke-head');
+          head.type = 'button';
+          head.append(element('span', 'up-poke-label'), element('span', 'up-poke-chev'));
+          const body = element('div', 'up-poke-body');
+          body.append(element('div', 'up-poke-line up-poke-sent'), element('div', 'up-poke-line up-poke-replied'));
+          card.append(head, body);
+          host.append(card);
+        }
+      }
       if (reply && goes !== reply.hasAttribute('data-up-poke')) {
         if (goes) reply.setAttribute('data-up-poke', 'reply');
         else reply.removeAttribute('data-up-poke');
       }
-      const replied = card.querySelector('.up-poke-replied');
-      replied.hidden = !goes;
-      if (goes) setText(replied, text.pokeReplied + ': ' + (answer === '' || answer === 'o' ? '...' : 'ok'));
+      if (goes && answer !== '' && answer !== 'o') replied++;
+      prev = goes ? reply : row;
     }
+    show();
   }
 
   document.addEventListener('click', (event) => {
