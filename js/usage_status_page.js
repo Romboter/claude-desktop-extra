@@ -248,7 +248,7 @@
   // the page last opened from its menu instead, and a "More" elsewhere would
   // make that container the whole window: it has to be a narrow column.
   function findSlot() {
-    const label = [...document.querySelectorAll('.dframe-nav-scroll > .dframe-recents-by-mode .df-label-inset span')].find(visible);
+    const label = [...document.querySelectorAll('.dframe-nav-scroll .dframe-recents-by-mode .df-label-inset span')].find(visible);
     const recents = label?.closest('.dframe-recents-by-mode');
     if (recents) return { parent: recents.parentElement, before: recents, header: label };
 

@@ -246,7 +246,7 @@ run("poke-collapse", [{ enabled: true, cw: { master: true, off: [], sessions: {}
    ok(at("h1") === null && at("a1") === null && at("h4") === null, "ordinary messages and a mere quote are left alone");
    ok(at("h3") === "ask" && at("a3") === null, "a longer answer stays visible");
    ok(card("h1") === null && card("h4") === null && card("h2") !== null, "only a poke row gets the summary card");
-   ok(um("h2").getBoundingClientRect().height === 0 && getComputedStyle(document.getElementById("a2")).display === "none", "collapsed: the poke message and the ok reply are hidden");
+   ok(um("h2").getBoundingClientRect().height === 0 && document.getElementById("a2").getBoundingClientRect().height === 0 && getComputedStyle(document.getElementById("a2")).display !== "none", "collapsed: the poke message and the ok reply are hidden");
    ok(um("h1").getBoundingClientRect().height > 0 && getComputedStyle(document.getElementById("a3")).display !== "none", "other messages stay visible");
    ok(card("h2").querySelector(".up-poke-label").textContent === "cache keep-alive", "summary line label");
    ok(getComputedStyle(card("h2").querySelector(".up-poke-chev"), "::before").content.indexOf(String.fromCharCode(0x203a)) > 0, "with a chevron");
@@ -261,7 +261,7 @@ run("poke-collapse", [{ enabled: true, cw: { master: true, off: [], sessions: {}
    ok(at("a5") === "reply" && card("h5").querySelector(".up-poke-replied").hidden === false, "a reply that streams in as ok joins the card (text change only)");
    ok(at("a6") === null && card("h6").querySelector(".up-poke-replied").hidden === true && getComputedStyle(document.getElementById("a6")).display !== "none", "a reply that turns out longer is shown again (" + at("a6") + "," + card("h6").querySelector(".up-poke-replied").hidden + "," + getComputedStyle(document.getElementById("a6")).display + "," + JSON.stringify(document.getElementById("a6p").firstChild.nodeValue) + "," + JSON.stringify(document.getElementById("a6").textContent) + ")");
    ok(at("h7") === "ask" && at("h8") === "follow" && at("h9") === "follow" && at("a8") === "reply", "back-to-back pokes: later ones hide whole");
-   ok(getComputedStyle(document.getElementById("h8")).display === "none" && card("h8") === null, "a follower row is hidden and has no card");
+   ok(document.getElementById("h8").getBoundingClientRect().height === 0 && getComputedStyle(document.getElementById("h8")).display !== "none" && card("h8") === null, "a follower row is hidden and has no card");
    ok(card("h7").querySelector(".up-poke-label").textContent === "cache keep-alive ×3" && card("h7").querySelector(".up-poke-replied").textContent === "Claude replied ×3: ok", "the first card counts the run (" + card("h7").textContent + ")");
    ok(at("h10") === null && at("h11") === "ask" && card("h11").querySelector(".up-poke-label").textContent === "cache keep-alive", "a visible message ends the run; the next poke starts its own card");
    ok(at("h6") === "ask" && at("h7") === "ask", "a poke after a visible (non-ok) reply starts a new run");`,
