@@ -4,12 +4,13 @@
 # Windows build only (patches/windows/ is applied by
 # scripts/windows/build-windows.sh, never by the Linux packages).
 #
-# Update notice on Windows: append js/windows_update_notice_main.js to
+# In-app updater on Windows: append js/windows_update_notice_main.js to
 # index.pre.js (package.json's `main`). The build is portable and ships
-# without Anthropic's Squirrel updater, so the module tells the user once per
-# version when this fork has published a newer windows-v<version> release.
-# It only reads the release list and opens the release page on request. See
-# the header of the JS file.
+# without Anthropic's Squirrel updater, so the module finds a newer
+# windows-v<version>[-rN] release of this fork, downloads and verifies it,
+# stages it beside the running app and switches to it by repointing the `app`
+# junction the installer makes; it also adds Help > Check for Updates by
+# wrapping Menu.setApplicationMenu. See the header of the JS file.
 #
 # Appended, not prefixed: add_windows_profiles.nim keeps the first code of the
 # file, and this module only registers an app.whenReady() handler.

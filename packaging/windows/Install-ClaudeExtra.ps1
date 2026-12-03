@@ -13,6 +13,8 @@
     .\Install.cmd -Profile work         add a "Claude (work)" shortcut
     .\Install.cmd -RemoveProfile work   remove that shortcut (its data stays)
     .\Install.cmd -Desktop              also put the shortcut on the desktop
+    .\Install.cmd -NoShortcuts -InstallDir C:\temp\cde   install somewhere else
+                                        without touching any shortcut (testing)
     .\Install.cmd -Uninstall            remove the app and its shortcuts
 
   Each profile is a separate Claude with its own sign-in, settings and Claude
@@ -29,6 +31,7 @@ param(
   [string]$RemoveProfile,
   [switch]$Desktop,
   [switch]$Uninstall,
+  [switch]$NoShortcuts,
   [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\Claude Desktop Extra')
 )
 
@@ -61,6 +64,7 @@ function Get-ShortcutNames([string]$ProfileName) {
 }
 
 function Add-Shortcuts([string]$ProfileName) {
+  if ($NoShortcuts) { return }
   New-Item -ItemType Directory -Force -Path $StartMenuDir | Out-Null
   $name = Get-ShortcutNames $ProfileName
   $arguments = if ($ProfileName) { "--profile=$ProfileName" } else { '' }
@@ -83,9 +87,37 @@ function Get-DefaultDataDir {
 
 function Stop-IfRunning {
   $running = Get-Process -Name claude -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -and $_.Path -ieq $Exe }
+    Where-Object { $_.Path -and $_.Path -like "$InstallDir\*" }
   if ($running) {
     throw "Claude Desktop Extra is running from $InstallDir. Quit it (tray icon > Quit) and run this again."
+  }
+}
+
+# <InstallDir>\app is a directory junction to <InstallDir>\v\<build>, so the app
+# can stage an update beside itself and switch by repointing the junction. An
+# install from before that is a plain folder.
+function Test-IsLink([string]$Path) {
+  $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+  return [bool]($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint))
+}
+
+# Removes the junction only, never the folder it points at.
+function Remove-Link([string]$Path) { [IO.Directory]::Delete($Path, $false) }
+
+# Deletes build folders under v\ other than the one app points at, skipping any
+# whose claude.exe is running (another profile's window).
+function Remove-OldBuilds {
+  $versions = Join-Path $InstallDir 'v'
+  if (-not (Test-Path $versions)) { return }
+  $current = $null
+  $appPath = Join-Path $InstallDir 'app'
+  if (Test-IsLink $appPath) { $current = (Get-Item -LiteralPath $appPath -Force).Target | Select-Object -First 1 }
+  Get-ChildItem $versions -Directory | Where-Object { $_.FullName -ine $current } | ForEach-Object {
+    $exe = Join-Path $_.FullName 'claude.exe'
+    try {
+      if (Test-Path $exe) { [IO.File]::Open($exe, 'Open', 'ReadWrite', 'None').Dispose() }
+      Remove-Item -Recurse -Force $_.FullName
+    } catch { Write-Host "  Kept $($_.Name): in use." }
   }
 }
 
@@ -184,6 +216,8 @@ function Offer-DataMerge([string]$Old, [string]$New) {
 
 if ($Uninstall) {
   Stop-IfRunning
+  $link = Join-Path $InstallDir 'app'
+  if ((Test-Path $link) -and (Test-IsLink $link)) { Remove-Link $link }
   if (Test-Path $InstallDir) { Remove-Item -Recurse -Force $InstallDir }
   if (Test-Path $StartMenuDir) { Remove-Item -Recurse -Force $StartMenuDir }
   Get-ChildItem -Path $DesktopDir -Filter 'Claude (*).lnk' -ErrorAction SilentlyContinue | ForEach-Object {
@@ -214,15 +248,19 @@ $SourceZip = Join-Path $PSScriptRoot 'app.zip'
 $SourceDir = Join-Path $PSScriptRoot 'app'
 $HasZip = Test-Path $SourceZip
 if ($HasZip -or (Test-Path (Join-Path $SourceDir 'claude.exe'))) {
-  Stop-IfRunning
+  $dest = Join-Path $InstallDir 'app'
+  # An install that already has the junction layout can be updated while the app
+  # runs: the new build goes into its own folder, the running one is untouched.
+  if (-not ((Test-Path $dest) -and (Test-IsLink $dest))) { Stop-IfRunning }
   Stop-IfOfficialRunning
   Write-Host "Installing $AppName to $InstallDir"
   # A zip downloaded from the internet marks every file; clear the mark so
   # Windows does not ask about each DLL.
   Get-ChildItem -Recurse -File $PSScriptRoot | Unblock-File
   New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-  $dest = Join-Path $InstallDir 'app'
-  $staging = Join-Path $InstallDir 'app.new'
+  $buildDir = Join-Path $InstallDir ('v\' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+  $staging = "$buildDir.partial"
+  New-Item -ItemType Directory -Force -Path (Split-Path $buildDir) | Out-Null
   if (Test-Path $staging) { Remove-Item -Recurse -Force $staging }
   if ($HasZip) {
     # Unpacked here rather than by Explorer: the app's deepest paths fit
@@ -242,11 +280,17 @@ if ($HasZip -or (Test-Path (Join-Path $SourceDir 'claude.exe'))) {
     Copy-Item -Recurse -Force $SourceDir $staging
   }
   if (-not (Test-Path (Join-Path $staging 'claude.exe'))) { throw "claude.exe missing after unpacking to $staging" }
-  # Empty $dest and move the files in, rather than deleting and renaming the
-  # folder: something (Explorer, a terminal) can hold the folder open.
-  if (Test-Path $dest) { Get-ChildItem -Force $dest | Remove-Item -Recurse -Force } else { New-Item -ItemType Directory -Path $dest | Out-Null }
-  Get-ChildItem -Force $staging | Move-Item -Destination $dest
-  Remove-Item -Force $staging
+  Move-Item $staging $buildDir
+  # Point app at the new build. An older install has a plain app folder: that
+  # needs the app closed (checked above) and is replaced by the junction.
+  if (Test-Path $dest) {
+    if (Test-IsLink $dest) { Remove-Link $dest } else { Remove-Item -Recurse -Force $dest }
+  }
+  New-Item -ItemType Junction -Path $dest -Target $buildDir | Out-Null
+  # A build the app staged for itself is older than this one.
+  $stagedFile = Join-Path $InstallDir 'update\staged.json'
+  if (Test-Path $stagedFile) { Remove-Item -Force $stagedFile }
+  Remove-OldBuilds
   foreach ($f in @('VERSION.txt', 'README-Windows.txt', 'Install-ClaudeExtra.ps1', 'Install.cmd')) {
     $p = Join-Path $PSScriptRoot $f
     if (Test-Path $p) { Copy-Item -Force $p $InstallDir }

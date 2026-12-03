@@ -78,10 +78,12 @@ byte-order mark (Notepad's default).
 Good to know
 ------------
 
-  * No automatic updates. When a newer build is out, the app says so once
-    (a dialog with "Open download page"); download it and run Install.cmd
-    again (your data and sign-in are kept). To turn the notice off, set the
-    environment variable CDB_UPDATE_NOTICE=0.
+  * Updates: the app checks for a newer build about a minute after start,
+    every 12 hours, and under Help > Check for Updates. It downloads and
+    verifies the build, then asks to restart (or installs it at the next
+    start); your data and sign-in are kept. An install made before this
+    version cannot update itself: run this Install.cmd once. To turn the
+    checks off, set the environment variable CDB_UPDATE_NOTICE=0.
   * "Start at login" in Claude's settings starts the default profile.
   * Logs: %APPDATA%\Claude\logs (claude-patches.log, custom-models.log), or
     %APPDATA%\Claude-<name>\logs for a profile.
