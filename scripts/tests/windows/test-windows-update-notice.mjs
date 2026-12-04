@@ -306,7 +306,7 @@ function install() {
 const TAG = "windows-v4.6000.0";
 const ZIP = "claude-desktop-extra-4.6000.0-windows-x64.zip";
 function release(tag, assets) {
-  const name = tag.slice("windows-v".length);
+  const name = tag.slice("windows-v".length).replace(/-r\d+$/, ""); // revisions reuse the version's asset name
   const list = assets || [`claude-desktop-extra-${name}-windows-x64.zip`, `claude-desktop-extra-${name}-windows-x64.zip.sha256`];
   return rel(tag, { assets: list.map((n) => ({ name: n })) });
 }
@@ -324,6 +324,17 @@ function server(opts) {
   return fn;
 }
 const stagedJson = (root) => { try { return JSON.parse(readFileSync(join(root, "update", "staged.json"), "utf8")); } catch (e) { return null; } };
+
+// a revision (-rN) tag finds the version's zip: the asset name carries no -rN
+{
+  const I = install(), srv = server({ list: [release(TAG + "-r2")] });
+  const m = load({ userData: freshUserData(), execPath: I.execPath, answer: srv, response: 1 });
+  await tick();
+  await m.check();
+  const st = stagedJson(I.root);
+  ok(st && st.tag === TAG + "-r2" && st.dir === "4.6000.0-r2", "a -r2 release stages from the version's zip (no -r2 in the asset name)");
+  ok(srv.seen.includes("https://github.com/Romboter/claude-desktop-extra/releases/download/" + TAG + "-r2/" + ZIP), "downloads from the -r2 tag with the plain zip name");
+}
 
 // a newer build is downloaded, verified, unpacked and staged; Later changes nothing
 {
