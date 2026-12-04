@@ -296,7 +296,8 @@
   function stage(L, n) {
     var name = n.tag.slice("windows-v".length);
     var arch = process.arch === "arm64" ? "arm64" : "x64";
-    var zipName = "claude-desktop-extra-" + name + "-windows-" + arch + ".zip";
+    // Revisions (-rN) share the version's zip name: the release tag carries -rN, the asset does not.
+    var zipName = "claude-desktop-extra-" + name.replace(/-r\d+$/, "") + "-windows-" + arch + ".zip";
     if (n.assets.indexOf(zipName) < 0 || n.assets.indexOf(zipName + ".sha256") < 0)
       return Promise.reject(new Error("the release has no " + zipName + " with a .sha256 file"));
     var base = DOWNLOAD_PREFIX + n.tag + "/" + zipName;
