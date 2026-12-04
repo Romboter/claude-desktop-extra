@@ -38,14 +38,23 @@ git -C "$DEST" init -q
 git -C "$DEST" add -A
 git -C "$DEST" -c user.name=overlay -c user.email=overlay@localhost commit -qm pristine
 
+# Check every patch before giving up, so one run lists all the patches that
+# need re-fitting. A failing patch is skipped (the rest still apply); the
+# script exits 1 at the end if any failed.
+FAILED=()
 for patch in "${PATCHES[@]}"; do
     if ! git -C "$DEST" apply --check "$patch" 2>"$DEST/.overlay-error"; then
         echo "[prepare-sources] ERROR: scripts/windows/overlay/$(basename "$patch") no longer applies:" >&2
-        cat "$DEST/.overlay-error" >&2
-        echo "[prepare-sources] Upstream changed lines the Windows build edits. Re-fit that patch (see the header of this script)." >&2
-        exit 1
+        grep -v 'has type' "$DEST/.overlay-error" >&2 || true
+        FAILED+=("$(basename "$patch")")
+        continue
     fi
     git -C "$DEST" apply "$patch"
 done
+if [ ${#FAILED[@]} -gt 0 ]; then
+    echo "[prepare-sources] ${#FAILED[@]} of ${#PATCHES[@]} overlay patches need re-fitting: ${FAILED[*]}" >&2
+    echo "[prepare-sources] Upstream changed lines the Windows build edits. Re-fit them (see the header of this script)." >&2
+    exit 1
+fi
 rm -f "$DEST/.overlay-error"
 echo "[prepare-sources] Windows overlay applied: $(git -C "$DEST" diff --stat | tail -1)"

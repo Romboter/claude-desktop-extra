@@ -12,7 +12,7 @@ index dffbee5..1cabb5f 100644
      return;
    }
 diff --git a/patches/community/add_feature_custom_models.nim b/patches/community/add_feature_custom_models.nim
-index 447fca9..77692b3 100644
+index 9240e30..b517051 100644
 --- a/patches/community/add_feature_custom_models.nim
 +++ b/patches/community/add_feature_custom_models.nim
 @@ -92,6 +92,7 @@ const PLACEHOLDER = "\"__CDB_CM_PRELOAD_SRC__\""
@@ -23,21 +23,3 @@ index 447fca9..77692b3 100644
  proc envSplice(base: string): string =
    "{..." & base &
      ".sessionEnv,...((globalThis.__cdbCustomModels&&globalThis.__cdbCustomModels.cliEnv(" &
-@@ -107,7 +108,7 @@ proc identRe(name: string): string =
- proc envSiteRe(fn: string): Regex2 =
-   re2(
-     "(async function " & identRe(fn) &
--      """\([\w$]+,[\w$]+,([\w$]+)(?:,[\w$]+(?:=[^,(){}]+)?)*\)\{let (?:[\w$]+(?:=[\w$.?]+)?,)*[\w$]+=await [\w$]+(?:\.[\w$]+)?\()([\w$]+)\.sessionEnv([,)])"""
-+      """\([\w$]+,[\w$]+,([\w$]+)(?:,[\w$]+(?:=[^,(){}]+)?)*\)\{let (?:[\w$]+(?:=!?[\w$.?]+)?,)*[\w$]+=await [\w$]+(?:\.[\w$]+)?\()([\w$]+)\.sessionEnv([,)])"""
-   )
- 
- # Our injected end-state, asserted positively (Rule 6): the splice, made with
-@@ -115,7 +116,7 @@ proc envSiteRe(fn: string): Regex2 =
- proc envEndStateRe(fn: string): Regex2 =
-   re2(
-     "async function " & identRe(fn) &
--      """\([\w$]+,[\w$]+,([\w$]+)(?:,[\w$]+(?:=[^,(){}]+)?)*\)\{let (?:[\w$]+(?:=[\w$.?]+)?,)*[\w$]+=await [\w$]+(?:\.[\w$]+)?\(\{\.\.\.([\w$]+)\.sessionEnv,\.\.\.\(\(globalThis\.__cdbCustomModels&&globalThis\.__cdbCustomModels\.cliEnv\(([\w$]+)\.sessionEnv\)\)\|\|\{\}\)\}[,)]"""
-+      """\([\w$]+,[\w$]+,([\w$]+)(?:,[\w$]+(?:=[^,(){}]+)?)*\)\{let (?:[\w$]+(?:=!?[\w$.?]+)?,)*[\w$]+=await [\w$]+(?:\.[\w$]+)?\(\{\.\.\.([\w$]+)\.sessionEnv,\.\.\.\(\(globalThis\.__cdbCustomModels&&globalThis\.__cdbCustomModels\.cliEnv\(([\w$]+)\.sessionEnv\)\)\|\|\{\}\)\}[,)]"""
-   )
- 
- # The function buildSessionEnv forwards to, or "" unless exactly one forwarder.
