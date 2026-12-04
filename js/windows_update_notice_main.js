@@ -228,15 +228,63 @@
       .finally(function () { clearTimeout(timer); });
   }
   // Saves url to dest and resolves with the SHA-256 of what was written.
-  function download(url, dest) {
+  // ---- Progress ------------------------------------------------------------------
+  // Squirrel (the official updater) reports none; ours knows the size. The taskbar
+  // button of every window shows the fraction (indeterminate while unpacking) and
+  // the Help item reads "Downloading update... 42%" until the build is staged.
+  var MENU_ID = "cde-check-updates";
+  var MENU_LABEL = "Check for Updates…";
+  var progressText = null;
+  var lastShown = "";
+  var lastApply = 0;
+  function windows() {
+    return (_electron.BrowserWindow ? _electron.BrowserWindow.getAllWindows() : []).filter(function (w) { return !w.isDestroyed(); });
+  }
+  function showProgress(frac, text) {
+    progressText = text;
+    var mode = frac === null ? "none" : frac < 0 ? "indeterminate" : "normal";
+    windows().forEach(function (w) {
+      try { w.setProgressBar(frac === null ? -1 : frac < 0 ? 2 : frac, { mode: mode }); } catch (e) {}
+    });
+    refreshMenu(false);
+  }
+  // Setting the label alone does not repaint a menu bar already on screen; set
+  // the menu again, at most twice a second.
+  function refreshMenu(force) {
+    try {
+      var Menu = _electron.Menu;
+      var cur = Menu && Menu.getApplicationMenu && Menu.getApplicationMenu();
+      var item = cur && cur.getMenuItemById && cur.getMenuItemById(MENU_ID);
+      if (!item) return;
+      var want = progressText || MENU_LABEL;
+      item.label = want;
+      item.enabled = !progressText;
+      if (want === lastShown && !force) return;
+      var now = Date.now();
+      if (!force && progressText && now - lastApply < 500) return;
+      lastShown = want;
+      lastApply = now;
+      if (_setMenu) _setMenu.call(Menu, cur);
+    } catch (e) { log("menu: " + errMsg(e)); }
+  }
+
+  function download(url, dest, onProgress) {
     var ctl = new AbortController();
     var timer = setTimeout(function () { ctl.abort(); }, DOWNLOAD_TIMEOUT_MS);
     var hash = _crypto.createHash("sha256");
     return _electron.net.fetch(url, { signal: ctl.signal }).then(function (res) {
       if (!res.ok || !res.body) throw new Error("HTTP " + res.status + " for " + url);
+      var total = Number(res.headers && res.headers.get("content-length")) || 0;
+      var got = 0;
       return _streamP.pipeline(
         _stream.Readable.fromWeb(res.body),
-        async function* (src) { for await (var c of src) { hash.update(c); yield c; } },
+        async function* (src) {
+          for await (var c of src) {
+            hash.update(c); got += c.length;
+            if (onProgress) onProgress(got, total);
+            yield c;
+          }
+        },
         _fs.createWriteStream(dest)
       );
     }).then(function () { return hash.digest("hex"); })
@@ -268,11 +316,17 @@
     }).then(function (txt) {
       var m = /^([0-9a-f]{64})\b/i.exec(String(txt).trim());
       if (!m) throw new Error("unreadable .sha256 file");
-      return download(base, zip).then(function (got) {
+      showProgress(0, "Downloading update… 0%");
+      return download(base, zip, function (got, total) {
+        if (!total) return showProgress(-1, "Downloading update… " + Math.round(got / 1048576) + " MB");
+        var pct = Math.min(99, Math.floor(got * 100 / total));
+        showProgress(got / total, "Downloading update… " + pct + "%");
+      }).then(function (got) {
         if (got.toLowerCase() !== m[1].toLowerCase()) throw new Error("SHA-256 mismatch for " + zipName);
       });
     }).then(function () {
       log("downloaded and verified " + zipName);
+      showProgress(-1, "Unpacking update…");
       return untar(zip, outer);
     }).then(function () {
       var dirs = _fs.readdirSync(outer).map(function (d) { return _path.join(outer, d); });
@@ -373,10 +427,8 @@
       var st = readStaged(L);
       if (st && compare(st.v, n.v) >= 0) return promptRestart(n, manual);
       log(n.tag + " is available (installed " + label(cur) + "): downloading");
-      if (manual) {
-        dlg({ message: "Claude Desktop Extra " + ver + " is available", detail: "Downloading it now. You will be asked to restart when it is ready.", buttons: ["OK"] });
-      }
-      return stage(L, n).then(function () { return promptRestart(n, manual); });
+      return stage(L, n).then(function () { return promptRestart(n, manual); })
+        .finally(function () { showProgress(null, null); });
     }).catch(function (e) {
       log("check failed: " + errMsg(e));
       return manual && dlg({ type: "error", message: "Could not check for updates", detail: errMsg(e) });
@@ -387,14 +439,13 @@
   // Added to the application menu before it is set (and to the current one at
   // ready), above the About entry. Matches the Help submenu by role or label, not
   // by anything from the minified bundle.
-  var MENU_ID = "cde-check-updates";
   function addMenuItem(menu) {
     if (!menu || !menu.items) return false;
     var help = menu.items.filter(function (i) { return i.role === "help" || /^&?help$/i.test(i.label || ""); })[0];
     if (!help || !help.submenu) { log("menu: no Help submenu; no Check for Updates item"); return false; }
     var items = help.submenu.items;
     if (items.some(function (i) { return i.id === MENU_ID; })) return false;
-    var item = new _electron.MenuItem({ id: MENU_ID, label: "Check for Updates\u2026", click: function () { check(true); } });
+    var item = new _electron.MenuItem({ id: MENU_ID, label: progressText || MENU_LABEL, enabled: !progressText, click: function () { check(true); } });
     var at = -1;
     items.forEach(function (i, k) { if (at < 0 && /about/i.test(i.label || "")) at = k; });
     if (at >= 0) help.submenu.insert(at, item);

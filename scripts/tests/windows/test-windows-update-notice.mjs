@@ -32,6 +32,14 @@ class FakeMenu {
   constructor(items) { this.items = items || []; }
   insert(i, item) { this.items.splice(i, 0, item); }
   append(item) { this.items.push(item); }
+  getMenuItemById(id) {
+    for (const i of this.items) {
+      if (i.id === id) return i;
+      const f = i.submenu && i.submenu.getMenuItemById(id);
+      if (f) return f;
+    }
+    return null;
+  }
 }
 class FakeMenuItem {
   constructor(o) { Object.assign(this, o); }
@@ -74,6 +82,7 @@ function load(opts) {
       getApplicationMenu: () => o.menu || null
     },
     MenuItem: FakeMenuItem,
+    BrowserWindow: { getAllWindows: () => o.windows || [] },
     net: {
       fetch: (url, init) => {
         calls.fetch.push({ url, init });
@@ -496,6 +505,35 @@ if (process.platform === "win32") {
     ok(!existsSync(join(I.root, "v", "old")) && existsSync(join(I.root, "v", "4.6000.0", "claude.exe")),
        "windows: once that window is closed, cleanup removes the old build");
   } finally { other.kill(); }
+}
+
+// progress: taskbar fraction while downloading, indeterminate while unpacking, Help label
+{
+  const I = install();
+  const bars = [];
+  const win = { isDestroyed: () => false, setProgressBar: (f, o) => bars.push([f, o && o.mode]) };
+  const help = new FakeMenuItem({ label: "Help", role: "help", submenu: new FakeMenu([new FakeMenuItem({ label: "About Claude" })]) });
+  const bar = new FakeMenu([help]);
+  const half = ZIP_BYTES.length >> 1;
+  const labels = [];
+  const srv = (url) => {
+    if (url.includes("api.github.com") || url.endsWith("/releases")) return releases([release(TAG)]);
+    if (url.endsWith(".sha256")) return { ok: true, status: 200, text: () => Promise.resolve(sha(ZIP_BYTES) + "  " + ZIP + "\n") };
+    return { ok: true, status: 200, headers: { get: (k) => (k === "content-length" ? String(ZIP_BYTES.length) : null) },
+      body: new ReadableStream({ async start(c) {
+        c.enqueue(ZIP_BYTES.subarray(0, half)); await tick(); labels.push(bar.getMenuItemById("cde-check-updates").label);
+        c.enqueue(ZIP_BYTES.subarray(half)); c.close(); } }) };
+  };
+  const m = load({ userData: freshUserData(), execPath: I.execPath, answer: srv, response: 1, windows: [win], menu: bar });
+  await tick();
+  m.electron.Menu.setApplicationMenu(bar);
+  await m.check();
+  ok(bars.some(([f, md]) => md === "normal" && f > 0 && f < 1), "taskbar shows a fraction while downloading");
+  ok(bars.some(([, md]) => md === "indeterminate"), "taskbar is indeterminate while unpacking");
+  ok(bars[bars.length - 1][1] === "none", "taskbar is cleared at the end");
+  ok(/^Downloading update… \d+%$/.test(labels[0] || ""), "Help item shows the percentage while downloading");
+  const it = bar.getMenuItemById("cde-check-updates");
+  ok(it.label === "Check for Updates…" && it.enabled === true, "Help item is back to normal afterwards");
 }
 
 console.log(`\n  ${pass} passed, ${fail} failed`);
