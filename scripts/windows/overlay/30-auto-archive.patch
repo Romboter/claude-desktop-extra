@@ -64,40 +64,8 @@ index 60c0269..acefb32 100644
      ".sessionId),"
  
    # What C, D, E and G sit in front of; asserted on the patched result too.
-diff --git a/patches/community/add_feature_auto_archive_grace_ion.nim b/patches/community/add_feature_auto_archive_grace_ion.nim
-index 3cdc2dc..c49ae53 100644
---- a/patches/community/add_feature_auto_archive_grace_ion.nim
-+++ b/patches/community/add_feature_auto_archive_grace_ion.nim
-@@ -23,8 +23,7 @@
- # local name is mapped to its vendor-frame export through the import list of
- # the chunk it was read from (all three must import the same vendor-frame
- # file), and that export to the target chunk's own local name through the
--# target chunk's import list; the rail's own `aside` call must use the same
--# jsxs.
-+# target chunk's import list. jsxs is read from the rail's own `aside` call.
- import std/[os, strutils, tables]
- import regex
- 
-@@ -241,8 +240,6 @@ proc applyRail(s: string, aliases: Aliases): string =
-   let imports = vendorImports(s)
-   let jsxMany = imports.byExport[aliases.exports[3]]
-   let jsxOne = imports.byExport[aliases.exports[2]]
--  if body[aside.group(0)] != jsxMany:
--    raise newException(ValueError, "session rail: aside is not built with jsxs")
-   let name = s[site.group(0)]
-   let arg = s[site.group(1)]
-   let declaration = "function " & name & "(" & arg & ")"
-@@ -315,6 +312,7 @@ when isMainModule:
-       raise newException(ValueError, "injection incomplete or stale")
-     writeFile(noticePath, noticeOutput)
-     writeFile(railPath, railOutput)
--  except ValueError as e:
-+  except CatchableError as e:
-+    # ValueError from an anchor, or an IOError reading the vendor-frame bundle.
-     quit("[FAIL] archive grace UI: " & e.msg, 1)
-   echo "[OK] archive grace UI: notice and session rail verified"
 diff --git a/scripts/tests/community/test-auto-archive-grace.mjs b/scripts/tests/community/test-auto-archive-grace.mjs
-index 321b788..473a8fa 100644
+index 321b788..b9297ed 100644
 --- a/scripts/tests/community/test-auto-archive-grace.mjs
 +++ b/scripts/tests/community/test-auto-archive-grace.mjs
 @@ -217,7 +217,7 @@ await test("injected: a null lookup between sweeps keeps the deadline, OPEN clea
@@ -135,75 +103,6 @@ index 321b788..473a8fa 100644
        assert.equal((await call("read")).minutes, 0);
        const json = path.join(userData, "claude-desktop-extra.json"), jsonc = path.join(userData, "claude-desktop-extra.jsonc");
        const unrelated = { autoFixTrustedAuthors: ["github.com/my-app[bot]"], other: true };
-@@ -283,17 +283,18 @@ await test("narrow bridge forwards raw value for main validation", async () => {
- // ---- Renderer half (ion-dist, 3P mode): add_feature_auto_archive_grace_ion ----
- const ionBinary = path.join(ROOT, "patches/community/add_feature_auto_archive_grace_ion");
- const ION_TARGET = "This session will be archived automatically after you leave it.";
--// Shapes of upstream 4.16336.0's two target chunks; names, slot counts and
-+// Shapes of upstream Windows 18.19841.1's target chunks (children built by the array helper `Arr`); names, slot counts and
- // each chunk's local import aliases changed.
- const noticeFixture = [
-   'import{Ga as jx,Ka as jxs,Wa as Frag,To as st,go as eff,wo as rf}from"./vendor-frame-test.js";',
--  'function Pref(e){let $=Q7(4),[t,n]=st(),r,i;return J1($,0,e)?(r=()=>{if(!e)return;let t=e=>{n(e.ccAutoArchiveOnPrClose===!0)};return Zn?.getPreferences?.().then(t,lje),Zn?.onPreferencesChanged?.(t)},i=[e],K2($,0,e,r,i)):(r=$[1],i=$[2]),eff(r,i),t}',
-+  // Windows 18.19841.1: useState called without arguments, useEffect around the subscription.
-+  'function Pref(e){let{0:t,1:n}=st();return eff(()=>{if(!e)return;let t=e=>{n(e.ccAutoArchiveOnPrClose===!0)};return Zn?.getPreferences?.().then(t,lje),Ki(t)},Sd(e)),t}',
-   'function Note(e){let $=Q7(8),{hold:t,sessionRef:n}=e,r=Vu();return jx("div",{role:"status","aria-live":"polite","data-find-omitted":"",className:`max-w-full ${gv} ${uv}`,children:"' + ION_TARGET + '"})}',
--  'function Row(e,t){let $=Q7(441),{repoKey:n,sessionRef:r,sessionRepo:i,isPrimary:a,inRail:D}=e;return J5($,434,u,d,c,p,m,g)?K5($,434,u,d,c,p,m,g,jxs(Frag,{children:[u,d,c,p,m,g]})):$[440]}'
-+  'function Row(e,t){let $=Q7(441),{repoKey:n,sessionRef:r,sessionRepo:i,isPrimary:a,inRail:D}=e;return G2($,434,jxs(Frag,Arr(u,d,c,p,m,g)))}'
- ].join("\n");
- const railFixture = [
-   'import{Ga as o,Ka as c,Wa as u,To as l,go as h}from"./vendor-frame-test.js";',
--  'function Side(e){let $=Q7(124),{session:t,pullRequests:n,plan:r,artifacts:i,repoMenuItems:a,outputsSession:s,controls:k}=e;let x=o(Vb,{id:"environment",title:"Environment"}),z=o(Vb,{id:"pullRequests",title:"Changes"});if(!t)return null;let je="header",We="content";return J4($,118,ke,Ae,je,We)?K4($,118,ke,Ae,je,We,c("aside",{ref:De,"aria-label":ke,tabIndex:-1,onMouseDownCapture:Km,onClickCapture:Km,onDoubleClickCapture:Km,className:Ae,children:[je,We]})):$[122]}function After(){}'
-+  'function Side(e){let $=Q7(124),{session:t,pullRequests:n,plan:r,artifacts:i,repoMenuItems:a,outputsSession:s,controls:k}=e;let x=o(Vb,{id:"environment",title:"Environment"}),z=o(Vb,{id:"pullRequests",title:"Changes"});if(!t)return null;let je="header",We="content";return G2($,120,c("aside",{ref:De,"aria-label":ke,tabIndex:-1,onMouseDownCapture:Km,onClickCapture:Km,onDoubleClickCapture:Km,className:Ae,children:Arr(je,We)}))}function After(){}'
- ].join("\n");
- // Since v6.28899.2 the PR bar row (jsxs / Fragment aliases) lives in its own
- // chunk; `row` is that chunk, written only when given.
-@@ -336,12 +337,11 @@ await test("ion patch: fails closed on changed anchors, a missing chunk and a st
-     [noticeFixture.replace("getPreferences", "getPrefs"), railFixture],
-     [noticeFixture.replace("{hold:t,sessionRef:n}", "{reason:t,sessionRef:n}"), railFixture],
-     [noticeFixture.replace("isPrimary:a", "primary:a"), railFixture],
--    [noticeFixture.replace("Ka as jxs", "Ka as jxz"), railFixture],
-+    [noticeFixture.replace("Wa as Frag", "Wa as Fragz"), railFixture],
-     [noticeFixture, railFixture.replace("Ka as c,", "")],
-     [noticeFixture, railFixture.replace("vendor-frame-test", "vendor-frame-other")],
-     [noticeFixture, railFixture.replace("outputsSession:s", "changed:s")],
--    [noticeFixture, railFixture.replace('c("aside"', 'o("aside"')],
--    [noticeFixture, railFixture.replace("children:[je,We]", "children:je")],
-+    [noticeFixture, railFixture.replace("children:Arr(je,We)", "children:je")],
-     [noticeFixture, railFixture.replace("if(!t)return null;", "if(!t)return t;")],
-     [noticeFixture, railFixture.replace('id:"pullRequests"', 'id:"prs"')],
-     [out.notice, out.rail.replace("rail:!0", "rail:!1")],
-@@ -356,10 +356,10 @@ await test("ion patch: fails closed on changed anchors, a missing chunk and a st
- // v6.28899.2 layout: the PR bar row (now with sessionRepos) is a third chunk
- // with its own local names for the same vendor exports.
- const splitNotice = noticeFixture.split("\n").filter(line => !line.startsWith("function Row(")).join("\n")
--  .replace("Zn?.onPreferencesChanged?.(t)", "Ki(t)");
-+  ;
- const rowFixture = [
-   'import{Ka as r,Wa as n}from"./vendor-frame-test.js";',
--  'function Row(e,t){let $=Q7(494),{repoKey:i,sessionRef:a,sessionRepo:c,sessionRepos:l,isPrimary:u,archiveRowKey:C}=e;return J5($,487,u,d,c,p,m,g)?K5($,487,u,d,c,p,m,g,r(n,{children:[u,d,c,p,m,g]})):$[493]}'
-+  'function Row(e,t){let $=Q7(494),{repoKey:i,sessionRef:a,sessionRepo:c,sessionRepos:l,isPrimary:u,archiveRowKey:C}=e;return G2($,493,r(n,Arr(u,d,c,p,m,g)))}'
- ].join("\n");
- await test("ion patch: PR bar row in its own chunk (v6.28899.2) resolves jsxs / Fragment through that chunk's imports", async () => {
-   const out = checkIon(splitNotice, railFixture, rowFixture);
-@@ -367,7 +367,7 @@ await test("ion patch: PR bar row in its own chunk (v6.28899.2) resolves jsxs /
-   for (const alias of ["= l(null)", "h(() =>", "c(u, {children:"]) assert.ok(out.rail.includes(alias), "rail helper uses " + alias);
-   const broken = [
-     [splitNotice, railFixture, rowFixture.replace("vendor-frame-test", "vendor-frame-other")],
--    [splitNotice, railFixture, rowFixture.replace("Ka as r,", "")],
-+    [splitNotice, railFixture, rowFixture.replace(",Wa as n", "")],
-     [splitNotice, railFixture, rowFixture.replace("isPrimary:u", "primary:u")],
-     [splitNotice, railFixture, undefined]
-   ];
-@@ -380,7 +380,7 @@ await test("ion patch: PR bar row in its own chunk (v6.28899.2) resolves jsxs /
- await test("ion wrappers: the keep control is appended inside the rail's aside, ref/key kept; the notice wrapper passes hold and class", async () => {
-   const out = checkIon(noticeFixture, railFixture);
-   const ctx = { o: (type, props, key) => ({ type, props, key: key ?? null }), c: (type, props, key) => ({ type, props, key: key ?? null }),
--    u: "Fragment", l: () => [null, () => {}], h: () => {}, Q7: () => [], J4: () => true, K4: (...a) => a.at(-1),
-+    u: "Fragment", l: () => [null, () => {}], h: () => {}, Q7: () => [], G2: (...a) => a.at(-1), Arr: (...a) => a,
-     Vb: "section", De: { current: null }, ke: "Session details", Km() {}, Ae: "rail" };
-   vm.runInNewContext(noImports(out.rail) + "\nglobalThis.Side=Side;globalThis.setNative=f=>{__cdbArchiveNativeRail=f};", ctx);
-   const sessionRef = { type: "local", id: "s" };
 @@ -600,14 +600,14 @@ const webMainSource = () => {
  };
  await test("web main: runs the page script on dom-ready in claude.ai pages only, linux only; refresh re-runs it", async () => {
