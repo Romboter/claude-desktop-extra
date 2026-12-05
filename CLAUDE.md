@@ -31,6 +31,7 @@ Check before committing: `git diff --diff-filter=M upstream/master...HEAD --stat
 | `patches/windows/add_windows_profiles.nim`, `js/windows_profiles_main.js` | `--profile=NAME` and sign-in callback routing, injected into `index.pre.js` |
 | `patches/windows/add_windows_update_notice.nim`, `js/windows_update_notice_main.js` | In-app updater: finds a newer `windows-v` release, downloads and verifies it, stages it in `v\<build>` and switches by repointing the `app` junction (Help > Check for Updates too); appended to `index.pre.js` |
 | `patches/windows/add_windows_about_version.nim` | About window: appends the build revision (`cde-revision.txt`) to the version it shows, by wrapping the `getBuildProps` handler |
+| `patches/windows/add_windows_about_version_page.nim` | About page: shows the patched `appVersion` (with the revision) instead of `process.version` |
 | `scripts/windows/test-update-server.mjs` | Local stand-in for the fork's GitHub releases; the app reads it when `CDB_UPDATE_TEST_URL=http://127.0.0.1:<port>` is set (see docs/windows.md) |
 | `packaging/windows/` | `Install.cmd`, `Install-ClaudeExtra.ps1`, `README-Windows.txt` |
 | `scripts/tests/windows/` | Windows harnesses; run them on a prepared copy (the overlaid upstream tests too) |
