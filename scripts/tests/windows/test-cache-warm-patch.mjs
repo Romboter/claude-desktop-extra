@@ -86,7 +86,9 @@ test("switch off (no config): the original behaviour, no timer, nothing sent", a
   assert.equal(out, "orig:u1"); assert.equal(w.timers.length, 0); assert.equal(w.sent.length, 0);
 });
 test("switch on: a healthy turn arms a timer; firing it sends the poke with the cache-warm initiator", async () => {
-  const w = load(run(fixture).text);
+  // A frozen clock: the delay is the expiry minus a second read of the clock, so on the real one
+  // a millisecond ticking between the two reads (a slow arm64 runner) made it 1 ms short.
+  const w = load(run(fixture).text, { sandbox: { Date: { now: () => 1_000_000 } } });
   w.sandbox.__cdbCacheWarmConfig = () => ({ enabled: true, hours: 3, rewrites: 1 });
   w.sandbox.c5t(w.manager);
   assert.equal(w.sandbox.Ti({ sessionId: "s", pendingCycle: { userMessageUuid: "u1" } }, healthy), "orig:u1");
