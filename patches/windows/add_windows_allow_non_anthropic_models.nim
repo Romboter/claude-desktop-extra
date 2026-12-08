@@ -67,11 +67,12 @@ proc apply*(input: string): string =
   # (mainView.js) exposes that JSON as `window.desktopBootFeatures` before any
   # page script runs. With the switch on, add our key to that JSON for this
   # window only; off -> the stock `JSON.stringify(DH())` value. Pinned by the
-  # window's title string. Since v18.19841.1 a `...fn(),` spread may sit between the
+  # window's title string. On 18.57950.0 the value is a method call
+  # (`_Bo.supportedFeatures()`), so the call may carry one member. Since v18.19841.1 a `...fn(),` spread may sit between the
   # preload and additionalArguments.
   var n = 0
   result = result.replace(
-    re2"""(defaultMessage:["`]Configure Third-Party Inference\\u2026["`],id:["`][^"`]{1,40}["`][}]\),webPreferences:[{]preload:[^{}]{0,100}?mainView\.js["`]\),(?:\.\.\.[\w$]+\(\),)?additionalArguments:\[`--desktop-features=\$[{]JSON\.stringify\()([\w$]+\(\))(\)[}]`\][}])""",
+    re2"""(defaultMessage:["`]Configure Third-Party Inference\\u2026["`],id:["`][^"`]{1,40}["`][}]\),webPreferences:[{]preload:[^{}]{0,100}?mainView\.js["`]\),(?:\.\.\.[\w$]+\(\),)?additionalArguments:\[`--desktop-features=\$[{]JSON\.stringify\()([\w$]+(?:\.[\w$]+)?\(\))(\)[}]`\][}])""",
     proc(m: RegexMatch2, s: string): string =
       inc n
       let feats = s[m.group(1)]

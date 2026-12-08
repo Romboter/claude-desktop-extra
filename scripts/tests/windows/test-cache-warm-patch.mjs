@@ -18,8 +18,9 @@ const binary = join(ROOT, "patches/windows/add_cache_warm");
 accessSync(binary + (process.platform === "win32" ? ".exe" : ""), constants.X_OK);
 
 const HEADER = "function Ti(e,{health:n,unhealthyReason:r,errorMessage:i,errorCategory:a,apiErrorKind:o,httpStatus:s,noResponseCategory:c,rewindTargetMissReason:u,resultSubtype:d,cliStderrTail:f,appQuitTrigger:p,atQuit:m,usage:h,cliTimings:g,remoteTurnContinues:_=!1,turnCompleted:v=!1,automated:y=!1,noTurnRan:b=!1}){";
-const REGISTER = 'var hb,s5t=[],j={error(){}};const o5t={_registerClaudeCodeSessionManager:()=>c5t};' +
-  'function c5t(e){hb=e;for(let t of s5t.splice(0))try{t(e)}catch(e){j.error("[accessor] threw",{error:e})}}';
+// 18.57950 shape: the manager goes into a store (`Dos.set(e)`), no `VAR=E;` statement.
+const REGISTER = 'var hb,Dos={set(e){hb=e}},Sos=()=>{},qzn=()=>{},j={error(){}};const o5t={_registerClaudeCodeSessionManager:()=>c5t};' +
+  'function c5t(e){Sos(),qzn(e),Dos.set(e)}';
 const fixture = REGISTER + HEADER + 'let x=e.pendingCycle;return "orig:"+(x?x.userMessageUuid:"none")}';
 
 const dir = mkdtempSync(join(tmpdir(), "cache-warm-patch-"));
@@ -58,15 +59,15 @@ const healthy = { health: "healthy", turnCompleted: true, usage };
 
 test("applies, is idempotent, and reports already present", () => {
   const first = run(fixture); assert.equal(first.status, 0, first.stderr);
-  assert.match(first.text, /function c5t\(e\)\{hb=e;try\{/); assert.match(first.text, /__cdbCacheWarm/);
+  assert.match(first.text, /function c5t\(e\)\{try\{/); assert.match(first.text, /__cdbCacheWarm/);
   const catches = [...first.text.matchAll(/catch\((__cdbCw\w+)\)/g)].map(m => m[1]);
   assert.equal(catches.length, 4); assert.equal(new Set(catches).size, 4, "the build's check rejects one injected name used in two chunk parts");
   const second = run(first.text); assert.equal(second.status, 0, second.stderr);
   assert.equal(second.text, first.text); assert.match(second.stdout, /already present/);
 });
-test("another patch injected between VAR=E; and our install: a re-run still sees it and adds nothing", () => {
+test("another patch injected before our install: a re-run still sees it and adds nothing", () => {
   const first = run(fixture);
-  const moved = first.text.replace("hb=e;try{globalThis.__cdbCacheWarm?.stopAll()", "hb=e;try{globalThis.__other=1}catch(_){}try{globalThis.__cdbCacheWarm?.stopAll()");
+  const moved = first.text.replace("{try{globalThis.__cdbCacheWarm?.stopAll()", "{try{globalThis.__other=1}catch(_){}try{globalThis.__cdbCacheWarm?.stopAll()");
   assert.notEqual(moved, first.text);
   const again = run(moved);
   assert.equal(again.status, 0, again.stderr); assert.equal(again.text, moved); assert.match(again.stdout, /already present/);
