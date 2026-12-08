@@ -128,7 +128,7 @@ proc apply*(input: string): string =
   let gateTail = re2"if\([\w$]+\)\{if\(!this\.takesShare\("
   let shortcutTail = re2"if\(([\w$]+)=([\w$]+)\.length>0&&"
   let lateTail =
-    re2"let [\w$]+=await [\w$]+\.(?:assessRemoval|inspectSessionWorktree)\("
+    re2"let [\w$]+=await [\w$]+\.[\w$]+\("
   let observeTail = re2"\}let [\w$]+=this\.holdReason\("
 
   proc followedBy(s, injected: string, tail: Regex2): bool =
@@ -205,9 +205,11 @@ proc apply*(input: string): string =
   )
   inc patchesApplied
   # G: an unconfirmed close is gated only after upstream confirmed it
+  # The worktree check is `assessRemoval` / `inspectSessionWorktree` on earlier
+  # builds and a minified `i.n(` on 18.57950.0; the long prefix keeps it unique.
   result = once(
     result,
-    re2"this\.noPrAnswer\.delete\([\w$]+\.sessionId\)\}\}let [\w$]+=await [\w$]+\.(?:assessRemoval|inspectSessionWorktree)\(",
+    re2"this\.noPrAnswer\.delete\([\w$]+\.sessionId\)\}\}let [\w$]+=await [\w$]+\.[\w$]+\(",
     proc(m: RegexMatch2, s: string): string =
       let text = s[m.boundaries]
       let cut = text.find("}}") + 2

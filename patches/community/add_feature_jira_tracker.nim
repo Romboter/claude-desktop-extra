@@ -27,7 +27,7 @@ const
 
 let sessionsKeyRe = re2"""getClaudeCodeSessionManager:\(\)=>([\w$]+)"""
 let sessionsDefRe =
-  re2"""async function ([\w$]+)\(\)\{if\(([\w$]+)\)return ([\w$]+);let\{claudeCodeSessionManager:([\w$]+)\}=await """
+  re2"""async function ([\w$]+)\(\)\{(?:let ([\w$]+)=[\w$]+\.peek\(\);)?if\(([\w$]+)\)return ([\w$]+);[^{}]{0,100}let\{claudeCodeSessionManager:([\w$]+)\}=await """
 let attachKeyRe = re2"""onNativeViewAttached:\(\)=>([\w$]+)"""
 let attachDefRe =
   re2"""function ([\w$]+)\(([\w$]+)\)\{return ([\w$]+)\.add\(([\w$]+)\),\(\)=>\{([\w$]+)\.delete\(([\w$]+)\)\}\}"""
@@ -106,8 +106,9 @@ proc patchA(s: var string, code: string): bool =
 proc patchB(s: var string): bool =
   let (name, at) =
     locate(s, sessionsKeyRe, "async function ", "(){", "B: getClaudeCodeSessionManager")
-  let (g, _) = groupsAt(s, at, 400, 4, sessionsDefRe, "B: accessor " & name)
-  if g[0] != name or g[1] != g[2]:
+  let (g, _) = groupsAt(s, at, 400, 5, sessionsDefRe, "B: accessor " & name)
+  # 18.57950: the cached value is read first (`let e=X.peek();if(e)return e;`)
+  if g[0] != name or g[2] != g[3] or (g[1].len > 0 and g[1] != g[2]):
     fail("B: accessor " & name & " changed shape; re-audit")
   let stmt = SESSIONS & name & ";"
   let n = s.count(SESSIONS)

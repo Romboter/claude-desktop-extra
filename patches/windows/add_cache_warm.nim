@@ -11,7 +11,7 @@
 #
 # Two sub-patches, each anchor must match exactly once:
 #   A  the session-manager register function (found through its export key
-#      `_registerClaudeCodeSessionManager:()=>NAME`): after `VAR=E;` builds the policy helper
+#      `_registerClaudeCodeSessionManager:()=>NAME`): at the start of the body builds the policy helper
 #      js/cache_warm.js around the manager and stores it in globalThis.__cdbCacheWarm.
 #   B  the cycle-close helper (`function NAME(S,{health:H,...usage:U,...turnCompleted:T=!1,...}){`):
 #      at the start of the body, a healthy completed turn with a pending cycle reports (session id, usage, the cycle's
@@ -71,16 +71,16 @@ proc registerSite(s: string, present: var bool): string =
   if exports.len != 1:
     fail("register export count " & $exports.len & ", expected 1")
   let name = escaped(s[exports[0].group(0)])
-  let sites = s.findAll(re2("function " & name & """\(([\w$]+)\)\{([\w$]+)=([\w$]+);"""))
+  # 18.57950: the body is `Sos(),qzn(e),Dos.set(e)` (the manager goes into a store, no `VAR=E;`
+  # statement any more), so the install goes in at the very start of the body.
+  let sites = s.findAll(re2("function " & name & """\(([\w$]+)\)\{"""))
   if sites.len != 1:
     fail("register function count " & $sites.len & ", expected 1")
   let m = sites[0]
   let manager = s[m.group(0)]
-  if s[m.group(2)] != manager:
-    fail("register function no longer stores its argument")
   let whole = s[m.boundaries]
   # Already installed: the exact install text exactly once, in this function's body. Another
-  # patch may have put its own code between `VAR=E;` and ours, so look past the start.
+  # patch may have put its own code between the body start and ours, so look past the start.
   # ponytail: "in this function" is a 20000-char window after its head; tighten if a patch ever
   # injects more than that here.
   if "__cdbCacheWarm?.stopAll()" in s:
@@ -90,6 +90,10 @@ proc registerSite(s: string, present: var bool): string =
       fail("install differs from this build")
     present = true
     return s
+  let bodyEnd = s.find('}', m.boundaries.b)
+  let body = s[m.boundaries.b + 1 ..< (if bodyEnd < 0: s.len else: bodyEnd)]
+  if body.len > 200 or not (body.contains(".set(" & manager & ")") or body.contains("=" & manager)):
+    fail("register function no longer stores its argument")
   s[0 ..< m.boundaries.b + 1] & installFor(manager) & s[m.boundaries.b + 1 .. ^1]
 
 # B
