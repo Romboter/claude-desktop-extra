@@ -2672,6 +2672,45 @@
     });
   }
 
+  function makeCollapsible(rowNode, aside, bodyId, openLabel, closeLabel) {
+    if (!rowNode || !aside) return null;
+    rowNode.classList.add("cdbx-row-wide");
+    var btn = el("button", "cdbx-btn cdbx-fold-btn");
+    btn.type = "button";
+    btn.setAttribute("aria-expanded", "false");
+    btn.setAttribute("aria-controls", bodyId);
+    var lbl = document.createElement("span");
+    lbl.textContent = openLabel;
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "cdbx-fold-chev");
+    svg.setAttribute("viewBox", "0 0 12 12");
+    svg.setAttribute("aria-hidden", "true");
+    var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", "M3 4.5l3 3 3-3");
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "1.5");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(path);
+    btn.appendChild(lbl);
+    btn.appendChild(svg);
+    aside.insertBefore(btn, aside.firstChild);
+    var body = el("div", "cdbx-fold-body");
+    body.id = bodyId;
+    body.hidden = true;
+    rowNode.appendChild(body);
+    var open = false;
+    function setOpen(next) {
+      open = !!next;
+      body.hidden = !open;
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      lbl.textContent = open ? closeLabel : openLabel;
+    }
+    btn.addEventListener("click", function () { setOpen(!open); });
+    return { btn: btn, body: body, isOpen: function () { return open; }, setOpen: setOpen };
+  }
+
   // --- Code: explicit additional authors, scoped to a GitHub server ---------
   function renderAutoFixAuthorRow(panel) {
     var api = window.cdbExtra;
@@ -2707,8 +2746,13 @@
     var state = el("div", "cdbx-state", "Loading...");
     state.setAttribute("role", "status");
     state.setAttribute("aria-live", "polite");
-    main.appendChild(label); main.appendChild(editor); main.appendChild(save); main.appendChild(state);
-    row.appendChild(main); host.appendChild(row); panel.appendChild(head); panel.appendChild(host);
+    main.appendChild(state);
+    row.appendChild(main);
+    var aside = el("div", "cdbx-row-aside");
+    row.appendChild(aside);
+    var fold = makeCollapsible(row, aside, "cdbx-autofix-authors-body", "Edit", "Hide");
+    fold.body.appendChild(label); fold.body.appendChild(editor); fold.body.appendChild(save);
+    host.appendChild(row); panel.appendChild(head); panel.appendChild(host);
     var busy = false, locked = true;
     function show(res) {
       if (failed(res) || !Array.isArray(res.entries)) {
@@ -2767,7 +2811,7 @@
     editor.appendChild(area);
     area.id = label.htmlFor;
     area.rows = 6;
-    area.maxLength = 20000;
+    area.maxLength = 500000;
     area.spellcheck = false;
     area.placeholder = "Answer in Portuguese. Run the tests before you say a change works.";
     area.disabled = true;
@@ -2777,17 +2821,24 @@
     var state = el("div", "cdbx-state", "Loading...");
     state.setAttribute("role", "status");
     state.setAttribute("aria-live", "polite");
-    main.appendChild(label); main.appendChild(editor); main.appendChild(save); main.appendChild(state);
-    row.appendChild(main); host.appendChild(row); panel.appendChild(head); panel.appendChild(host);
+    main.appendChild(state);
+    row.appendChild(main);
+    var aside = el("div", "cdbx-row-aside");
+    row.appendChild(aside);
+    var fold = makeCollapsible(row, aside, "cdbx-code-instructions-body", "Edit", "Hide");
+    fold.body.appendChild(label); fold.body.appendChild(editor); fold.body.appendChild(save);
+    host.appendChild(row); panel.appendChild(head); panel.appendChild(host);
     var busy = false, locked = true;
     function show(res) {
       if (failed(res) || typeof res.text !== "string") {
         state.textContent = "Unavailable: " + reason(res); return;
       }
       locked = !!res.lockedByJsonc;
+      if (typeof res.max === "number" && res.max > 0) area.maxLength = res.max;
       area.value = res.text;
       area.disabled = locked; save.disabled = locked;
       var used = res.text.trim() ? res.text.length + " characters added to new Code sessions" : "off - sessions are Anthropic's";
+      if (typeof res.max === "number") used += " (limit " + res.max + ")";
       state.textContent = (res.warning || used) +
         (locked ? " - set in claude-desktop-extra.jsonc; edit that file to change this" : "");
     }
@@ -3539,7 +3590,10 @@
       });
       state.parentNode.insertBefore(checks, state.nextSibling);
     }
-    main.appendChild(form);
+    var rowNode = row.host.querySelector(".cdbx-row");
+    var aside = rowNode && rowNode.querySelector(".cdbx-row-aside");
+    var fold = makeCollapsible(rowNode, aside, "cdbx-jira-config", "Configure", "Hide");
+    (fold ? fold.body : main).appendChild(form);
     var busy = false, last = null;
     function controls() {
       var keyring = !!(last && last.keyringOk), saved = !!(last && last.tokenSet), on = !!(last && last.enabled);
@@ -3606,7 +3660,12 @@
       });
     });
     var toggle = row.host.querySelector(".cdbx-switch");
-    if (toggle) toggle.addEventListener("click", function () { setTimeout(function () { api.jiraPrefRead().then(show, function () {}); }, 300); });
+    if (toggle) toggle.addEventListener("click", function () {
+      if (fold && toggle.getAttribute("aria-checked") !== "true" && (!last || !last.site || !last.tokenSet)) {
+        fold.setOpen(true);
+      }
+      setTimeout(function () { api.jiraPrefRead().then(show, function () {}); }, 300);
+    });
     controls();
     api.jiraPrefRead().then(show, function (e) { state.textContent = "Unavailable: " + String(e); });
     return row;
@@ -4084,6 +4143,24 @@
     });
   }
 
+  function renderSidebarSessionsRow(panel) {
+    return renderToggleRow(panel, {
+      title: "Sessions in the sidebar",
+      note: "Add a Sessions row under Search in the Chat and Code tab sidebars (manageable in Edit sidebar and More). " +
+        "Opens the full list with Active and Archived tabs. Applies live.",
+      keywords: "sessions archived archive list view all history sidebar nav chat recents",
+      ariaLabel: "Sessions in the sidebar",
+      read: "sidebarSessionsRead", write: "sidebarSessionsSet",
+      hideIf: function (res) { return failed(res) && /Linux only/.test(reason(res)); },
+      isOn: function (r) { return r.enabled === true; },
+      writeArg: function (on) { return on; },
+      describe: function (on) { return on ? "on - Sessions row in the sidebar" : "off - upstream sidebar"; },
+      lockFile: "claude-desktop-extra.jsonc",
+      errorPrefix: "Could not change the Sessions row: ",
+      toast: function (on) { return on ? "Sessions row added to the sidebar" : "Sessions row removed"; }
+    });
+  }
+
   function renderGithubAlertsRow(panel) {
     return renderToggleRow(panel, {
       section: "Chat appearance",
@@ -4318,6 +4395,7 @@
   // a row does.
   var FEATURE_GROUPS = [
     { title: "Code", sub: "Code tab: panels, files, diffs and sessions", items: [
+      renderSidebarSessionsRow,
       renderPanelTabsRow,
       renderFilesQuickOpenRow,
       renderDiffViewsRow,
@@ -7145,6 +7223,8 @@
 
   var EXTRA_SEARCH_STATIC = [
     // Community Features - Code
+    { kind: "features", title: "Sessions in the sidebar", rowTitle: "Sessions in the sidebar",
+      keywords: "sessions archived archive list view all history sidebar nav chat recents" },
     { kind: "features", title: "Panel tabs", rowTitle: "Panel tabs",
       keywords: "layout split divider resize background live preview side by side code tab" },
     { kind: "features", title: "Files quick open", rowTitle: "Files quick open",

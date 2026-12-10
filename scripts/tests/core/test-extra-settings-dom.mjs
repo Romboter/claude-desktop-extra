@@ -516,8 +516,17 @@ async function featuresPanel(featuresItem) {
   const instr = panel.querySelector('#cdbx-code-instructions');
   ok(!!instr, "renders the Code session instructions editor");
   if (instr) {
-    const row = instr.closest(".cdbx-row"), save = row.querySelector("button");
+    const row = instr.closest(".cdbx-row");
+    const foldBtn = row.querySelector(".cdbx-fold-btn");
+    const foldBody = document.getElementById("cdbx-code-instructions-body");
+    const save = Array.from(row.querySelectorAll("button")).find(function (b) { return b.textContent === "Save instructions"; });
+    ok(!!foldBtn && !!foldBody && foldBody.hidden === true && foldBtn.getAttribute("aria-expanded") === "false",
+       "instructions editor starts collapsed behind its Edit button");
+    ok(/off - sessions are Anthropic's \(limit 50000\)/.test(row.textContent), "instructions status is visible while collapsed");
+    foldBtn.click();
+    ok(foldBody.hidden === false && foldBtn.getAttribute("aria-expanded") === "true", "clicking Edit expands instructions editor");
     ok(instr.value === "" && /off - sessions are Anthropic's/.test(row.textContent), "instructions default empty and say they are off");
+    ok(instr.maxLength === 50000 && /\(limit 50000\)/.test(row.textContent), "instructions editor adopts the 50000 limit on load");
     ok(!!row.querySelector('label[for="cdbx-code-instructions"]'), "instructions editor has an accessible label");
     ok(/Empty by default, which leaves sessions as Anthropic ships them/.test(row.textContent), "editor says empty equals upstream");
     instr.value = "Answer in Portuguese.";
@@ -525,19 +534,28 @@ async function featuresPanel(featuresItem) {
     await sleep(60);
     ok(window.__instrCalls.length === 1 && window.__instrCalls[0] === "Answer in Portuguese.",
        "instructions save sends the text once");
-    ok(/21 characters added to new Code sessions/.test(row.textContent), "saved status reports the size");
+    ok(/21 characters added to new Code sessions/.test(row.textContent) && /\(limit 50000\)/.test(row.textContent), "saved status reports the size and limit");
     ok(!restartUp(row), "instructions apply without restart");
     instr.value = "bad"; save.click(); await sleep(60);
     ok(/Could not save the instructions/.test(row.textContent) && instr.value === "bad" && !save.disabled,
        "failed save keeps the draft for retry");
     instr.value = ""; save.click(); await sleep(60);
     ok(window.__instrCalls[2] === "" && /off - sessions are Anthropic's/.test(row.textContent), "clearing turns it off");
+    foldBtn.click();
+    ok(foldBody.hidden === true && foldBtn.getAttribute("aria-expanded") === "false", "clicking Hide collapses instructions editor");
   }
 
   const author = panel.querySelector('#cdbx-autofix-authors');
   ok(!!author, "renders trusted-author list editor");
   if (author) {
-    const row = author.closest(".cdbx-row"), save = row.querySelector("button");
+    const row = author.closest(".cdbx-row");
+    const foldBtn = row.querySelector(".cdbx-fold-btn");
+    const foldBody = document.getElementById("cdbx-autofix-authors-body");
+    const save = Array.from(row.querySelectorAll("button")).find(function (b) { return b.textContent === "Save trusted authors"; });
+    ok(!!foldBtn && !!foldBody && foldBody.hidden === true && foldBtn.getAttribute("aria-expanded") === "false",
+       "trusted-author editor starts collapsed behind its Edit button");
+    foldBtn.click();
+    ok(foldBody.hidden === false && foldBtn.getAttribute("aria-expanded") === "true", "clicking Edit expands trusted-author editor");
     ok(author.value === "", "additional trust list defaults empty");
     ok(!!row.querySelector('label[for="cdbx-autofix-authors"]'), "editor has an accessible label");
     ok(/^Lets Auto-fix also handle PRs opened by other GitHub users or bots\./.test(row.querySelector(".cdbx-note").textContent) &&
@@ -555,6 +573,8 @@ async function featuresPanel(featuresItem) {
     ok(/Could not save trusted authors/.test(row.textContent) && author.value === "invalid" && !save.disabled,
        "failed save retains draft and reports error for retry");
     author.value = "";
+    foldBtn.click();
+    ok(foldBody.hidden === true && foldBtn.getAttribute("aria-expanded") === "false", "clicking Hide collapses trusted-author editor");
   }
 
   // --- Load large sessions in full: opt-in, NOT live, numbers shown but not edited
@@ -1124,7 +1144,7 @@ async function featuresPanel(featuresItem) {
         return !own || n.closest(".cdbx-group") === g;
       }).map(function (n) { return n.textContent; });
     };
-    ok(titlesIn(topGroups[0], true).join("|") === "Panel tabs|Files quick open|Diff view modes|Load large sessions in full|Code session instructions|Native dialog with 'Allow always' for starting other sessions|Jira issue tracker",
+    ok(titlesIn(topGroups[0], true).join("|") === "Sessions in the sidebar|Panel tabs|Files quick open|Diff view modes|Load large sessions in full|Code session instructions|Native dialog with 'Allow always' for starting other sessions|Jira issue tracker",
        "Code rows in order, the session dialog before the subgroup: " + titlesIn(topGroups[0], true).join("|"));
     ok(titlesIn(subGroup[0]).join("|") === "Trusted Auto-fix PR authors|Auto-fix notices: ready to merge, comments after merge|Auto-archive delay after a PR merges or closes",
        "Pull requests rows: " + titlesIn(subGroup[0]).join("|"));
@@ -1323,6 +1343,30 @@ async function featuresPanel(featuresItem) {
     window.__ghAlertsState = undefined;
     window.__ghIconsState = undefined;
   }
+  // Sessions in the sidebar: toggles live in Community Features, and hides on
+  // the downstream Windows build when main answers "Linux only".
+  {
+    const ssSel = '.cdbx-switch[aria-label="Sessions in the sidebar"]';
+    const sp = document.querySelector(".cdbx-panel");
+    const ss = sp && sp.querySelector(ssSel);
+    ok(!!ss, "renders the Sessions in the sidebar switch");
+    if (ss) {
+      ok(ss.getAttribute("aria-checked") === "false", "Sessions in the sidebar starts off by default");
+      ss.click();
+      await sleep(40);
+      ok((window.__sidebarSessionsCalls || []).join(",") === "true" && ss.getAttribute("aria-checked") === "true",
+         "Sessions in the sidebar toggles live");
+      ss.click();
+      await sleep(40);
+      ok(ss.getAttribute("aria-checked") === "false", "and Sessions in the sidebar restores cleanly");
+    }
+    window.__sidebarSessionsState = { ok: false, error: "the Sessions sidebar row is Linux only" };
+    featuresItem.click();
+    await sleep(150);
+    const wp3 = document.querySelector(".cdbx-panel");
+    ok(!wp3.querySelector(ssSel), "win32 ('Linux only'): Sessions in the sidebar switch hides");
+    window.__sidebarSessionsState = undefined;
+  }
   // Jira issue tracker: the i beside the token label holds the scope list (hover or focus shows it,
   // a click pins it, Escape or a click outside closes it); Test connection reports one line per feature.
   featuresItem.click();
@@ -1330,6 +1374,13 @@ async function featuresPanel(featuresItem) {
   const jiraToken = document.getElementById("cdbx-jira-token");
   ok(!!jiraToken, "renders the Jira card");
   if (jiraToken) {
+    const card = jiraToken.closest(".cdbx-row");
+    const jiraFoldBtn = card.querySelector(".cdbx-fold-btn");
+    const jiraFoldBody = document.getElementById("cdbx-jira-config");
+    ok(!!jiraFoldBtn && !!jiraFoldBody && jiraFoldBody.hidden === true && jiraFoldBtn.getAttribute("aria-expanded") === "false",
+       "Jira config starts collapsed behind its Configure button");
+    jiraFoldBtn.click();
+    ok(jiraFoldBody.hidden === false && jiraFoldBtn.getAttribute("aria-expanded") === "true", "clicking Configure expands Jira config");
     const field = jiraToken.closest(".cdbx-jira-field");
     const info = field && field.querySelector('button[aria-label="Which scopes the token needs"]');
     const pop = info && document.getElementById(info.getAttribute("aria-controls") || "");
@@ -1364,7 +1415,6 @@ async function featuresPanel(featuresItem) {
       document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
       ok(!shown(), "a click outside closes it");
     }
-    const card = jiraToken.closest(".cdbx-row");
     const testBtn = Array.prototype.filter.call(card.querySelectorAll("button"), function (b) { return b.textContent === "Test connection"; })[0];
     testBtn.click();
     await sleep(80);
@@ -1395,6 +1445,8 @@ async function featuresPanel(featuresItem) {
        "a new site says the token was cleared: " + state.textContent);
     ok(window.__jiraSets.length === 2 && !("token" in window.__jiraSets[1]), "no extra IPC: one pref:set per save");
     window.__jiraSetRes = null;
+    jiraFoldBtn.click();
+    ok(jiraFoldBody.hidden === true && jiraFoldBtn.getAttribute("aria-expanded") === "false", "clicking Hide collapses Jira config");
   }
 }
 
@@ -4696,6 +4748,8 @@ window.cdbExtra = {
   githubAlertsSet: function (on) { window.__ghAlertsCalls = (window.__ghAlertsCalls || []).concat([on]); window.__ghAlertsOn = on; return Promise.resolve({ ok: true, enabled: on }); },
   githubAlertIconsRead: function () { return Promise.resolve(window.__ghIconsState || { ok: true, enabled: !!window.__ghIconsOn, lockedByJsonc: null }); },
   githubAlertIconsSet: function (on) { window.__ghIconsCalls = (window.__ghIconsCalls || []).concat([on]); window.__ghIconsOn = on; return Promise.resolve({ ok: true, enabled: on }); },
+  sidebarSessionsRead: function () { return Promise.resolve(window.__sidebarSessionsState || { ok: true, enabled: !!window.__sidebarSessionsOn, lockedByJsonc: null }); },
+  sidebarSessionsSet: function (on) { window.__sidebarSessionsCalls = (window.__sidebarSessionsCalls || []).concat([on]); window.__sidebarSessionsOn = on; return Promise.resolve({ ok: true, enabled: on }); },
   themesList: stub({ ok: true, entries: window.__themes, active: "mario",
     configPath: "/home/u/.config/Claude/claude-desktop-extra.jsonc",
     savePath: "/home/u/.config/Claude/claude-desktop-extra.json" }),
@@ -4762,10 +4816,10 @@ window.cdbExtra = {
   sessionStartAlwaysAllowSet: function (enabled) { window.__ssCalls = (window.__ssCalls || []).concat([enabled]); window.__ssOn = enabled; return Promise.resolve({ ok: true, enabled: enabled }); },
   sessionStartAlwaysAllowForget: function () { window.__ssGrants = 0; window.__ssForgets = (window.__ssForgets || 0) + 1; return Promise.resolve({ ok: true, enabled: window.__ssOn === true, grants: 0 }); },
   autoFixAuthorRead: function () { return Promise.resolve({ ok: true, entries: [], lockedByJsonc: false }); },
-  codeInstructionsRead: function () { return Promise.resolve({ ok: true, text: "", max: 20000, warning: null, lockedByJsonc: false }); },
+  codeInstructionsRead: function () { return Promise.resolve({ ok: true, text: "", max: 50000, warning: null, lockedByJsonc: false }); },
   codeInstructionsSet: function (text) {
     (window.__instrCalls || (window.__instrCalls = [])).push(text);
-    return Promise.resolve(text === "bad" ? { ok: false, error: "nope" } : { ok: true, text: text.trim() ? text : "", max: 20000 });
+    return Promise.resolve(text === "bad" ? { ok: false, error: "nope" } : { ok: true, text: text.trim() ? text : "", max: 50000, warning: null });
   },
   autoFixAuthorSet: function (entries) {
     (window.__authorCalls || (window.__authorCalls = [])).push(entries);
