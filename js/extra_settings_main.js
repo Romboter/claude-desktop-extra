@@ -397,21 +397,42 @@
   // untouched, so the session is exactly upstream's. Read at every session
   // start: a saved change reaches the next session.
   var __cdbEx_CODE_INSTR_KEY = "codeSessionInstructions";
-  var __cdbEx_CODE_INSTR_MAX = 20000;
+  // The limit is a guard against a huge paste or a broken hand edit inflating
+  // every session, not a budget: codeSessionInstructionsMaxChars (.jsonc wins
+  // over .json, hand-edited only) moves it within [MIN, CEILING].
+  var __cdbEx_CODE_INSTR_MAX_KEY = "codeSessionInstructionsMaxChars";
+  var __cdbEx_CODE_INSTR_DEFAULT_MAX = 50000;
+  var __cdbEx_CODE_INSTR_MIN = 1000;
+  var __cdbEx_CODE_INSTR_CEILING = 500000;
+  function __cdbEx_codeInstructionsMax() {
+    var p = __cdbEx_paths();
+    var jsonc = __cdbEx_readFileKey(p.jsonc, __cdbEx_CODE_INSTR_MAX_KEY);
+    var raw = jsonc !== undefined ? jsonc : __cdbEx_readFileKey(p.json, __cdbEx_CODE_INSTR_MAX_KEY);
+    if (raw === undefined) return { max: __cdbEx_CODE_INSTR_DEFAULT_MAX };
+    if (typeof raw !== "number" || !Number.isInteger(raw) ||
+        raw < __cdbEx_CODE_INSTR_MIN || raw > __cdbEx_CODE_INSTR_CEILING) {
+      return { max: __cdbEx_CODE_INSTR_DEFAULT_MAX,
+        warning: __cdbEx_CODE_INSTR_MAX_KEY + " must be a whole number from " + __cdbEx_CODE_INSTR_MIN + " to " +
+          __cdbEx_CODE_INSTR_CEILING + "; using " + __cdbEx_CODE_INSTR_DEFAULT_MAX };
+    }
+    return { max: raw };
+  }
   function __cdbEx_codeInstructionsPref() {
     var p = __cdbEx_paths();
+    var limit = __cdbEx_codeInstructionsMax();
     var jsonc = __cdbEx_readFileKey(p.jsonc, __cdbEx_CODE_INSTR_KEY);
     var locked = jsonc !== undefined;
     var raw = locked ? jsonc : __cdbEx_readFileKey(p.json, __cdbEx_CODE_INSTR_KEY);
-    if (raw === undefined) return { text: "", locked: locked };
+    var max = limit.max;
+    if (raw === undefined) return { text: "", locked: locked, max: max, warning: limit.warning, limitWarning: limit.warning };
     if (typeof raw !== "string") {
-      return { text: "", locked: locked, warning: __cdbEx_CODE_INSTR_KEY + " must be a string; nothing is added" };
+      return { text: "", locked: locked, max: max, warning: __cdbEx_CODE_INSTR_KEY + " must be a string; nothing is added", limitWarning: limit.warning };
     }
-    if (raw.length > __cdbEx_CODE_INSTR_MAX) {
-      return { text: "", locked: locked,
-        warning: __cdbEx_CODE_INSTR_KEY + " is longer than " + __cdbEx_CODE_INSTR_MAX + " characters; nothing is added" };
+    if (raw.length > max) {
+      return { text: "", locked: locked, max: max,
+        warning: __cdbEx_CODE_INSTR_KEY + " is longer than " + max + " characters; nothing is added", limitWarning: limit.warning };
     }
-    return { text: raw, locked: locked };
+    return { text: raw, locked: locked, max: max, warning: limit.warning, limitWarning: limit.warning };
   }
   // Same shapes as upstream's own organization-instructions append: a preset
   // gets the text after its `append`, a custom prompt gets it as one more part.
@@ -1220,6 +1241,45 @@
     { key: "screenRecordingEnabled", kind: "bool", group: "sandbox", scope: "1p", dflt: true,
       label: "Allow screen recording for Claude",
       note: "When false, Record a skill cannot record this computer's screen (added in v18.19841.1, availableInVersion @next)." },
+    { key: "autoUpdaterIdleRestartHours", kind: "int", group: "telemetry", scope: "3p", min: 1, max: 72,
+      label: "Auto-update hold while Claude is in front (hours)",
+      note: "Hours (1-72) an active Claude window can hold back a downloaded update on an idle device before restarting (added in v18.57950.2, availableInVersion @next)." },
+    { key: "liveArtifactsEnabled", kind: "bool", group: "sandbox", scope: "3p", dflt: true,
+      label: "Allow Live Artifacts",
+      note: "When false, interactive live artifacts show only as saved pictures (added in v18.57950.2, availableInVersion @next)." },
+    { key: "projectCoordinatorEnabled", kind: "bool", group: "sandbox", scope: "3p", dflt: false,
+      label: "Project coordinator",
+      note: "Gives Cowork projects a main coordinator chat that starts worker threads (added in v18.57950.2, availableInVersion @next)." },
+    { key: "usageTags", kind: "json", group: "telemetry", scope: "3p",
+      label: "Usage tags",
+      note: "Project tags (up to 16) attached to session telemetry when an OTLP endpoint is set (added in v18.57950.2, availableInVersion @next)." },
+    { key: "artifactsViewerActivityEnabled", kind: "bool", group: "sandbox", scope: "3p", dflt: true,
+      label: "Reserved setting 27 (artifacts viewer activity)",
+      lock: "upstream titles it \"Reserved setting 27\" (public-undocumented, availableInVersion @next, added in v18.57950.2) for self-hosted sessions, so this page never writes it" },
+    { key: "desktopAppEnabled", kind: "bool", group: "sandbox", scope: "3p", dflt: true,
+      label: "Reserved setting 21 (desktop app)",
+      lock: "upstream titles it \"Reserved setting 21\" (public-undocumented, availableInVersion @next, added in v18.57950.2) for self-hosted sessions, so this page never writes it" },
+    { key: "webAppEnabled", kind: "bool", group: "sandbox", scope: "3p", dflt: true,
+      label: "Reserved setting 22 (web app)",
+      lock: "upstream titles it \"Reserved setting 22\" (public-undocumented, availableInVersion @next, added in v18.57950.2) for self-hosted sessions, so this page never writes it" },
+    { key: "mobileAppEnabled", kind: "bool", group: "sandbox", scope: "3p",
+      label: "Reserved setting 23 (mobile app)",
+      lock: "upstream titles it \"Reserved setting 23\" (public-undocumented, availableInVersion @next, added in v18.57950.2) for self-hosted sessions, so this page never writes it" },
+    { key: "managedProjects", kind: "json", group: "sandbox", scope: "3p",
+      label: "Managed projects",
+      lock: "public-undocumented (availableInVersion @next, added in v18.57950.2) for self-hosted sessions, so this page never writes it" },
+    { key: "mcpFileDownloadsEnabled", kind: "bool", group: "connectors", scope: "3p", dflt: false,
+      label: "Allow file downloads from managed MCP servers",
+      lock: "public-undocumented (availableInVersion @next, added in v18.57950.2) for self-hosted sessions, so this page never writes it" },
+    { key: "voiceModeEnabled", kind: "bool", group: "sandbox", scope: "3p", dflt: false,
+      label: "Allow voice mode",
+      lock: "public-undocumented (availableInVersion @next, added in v18.57950.2) for self-hosted sessions, so this page never writes it" },
+    { key: "skillScanningAllowedFingerprints", kind: "lines", group: "sandbox", scope: "3p",
+      label: "Reserved setting 28 (skill scanning allowed fingerprints)",
+      lock: "upstream titles it \"Reserved setting 28\" (public-undocumented, availableInVersion @next, added in v18.57950.2) for self-hosted sessions, so this page never writes it" },
+    { key: "strictSiteCheckEnabled", kind: "bool", group: "sandbox", scope: "1p",
+      label: "Strict site check",
+      lock: "public-undocumented (availableInVersion @next, added in v18.57950.2), so this page never writes it" },
     { key: "ExtensionSettings", kind: "json", group: "sandbox", scope: "both",
       label: "Administrator setting (browser extension policy)",
       lock: "internal-only upstream (hidden in its own wizard, read from the device's own configuration, availableInVersion @next in v5.1231.0), so this page never writes it" },
@@ -3975,6 +4035,43 @@
       if (typeof globalThis.__cdbGithubAlertsRefresh === "function") globalThis.__cdbGithubAlertsRefresh();
       return { ok: true, enabled: enabled, path: res.path };
     },
+    // Sessions sidebar row (patches/community/add_feature_sidebar_sessions.nim).
+    // Read on every page load; the set handler saves and asks the main half to
+    // re-run the page script in open windows (which removes the row when off).
+    "cdb-sidebar-sessions:read": function () {
+      var p = __cdbEx_paths();
+      var jsonc = __cdbEx_readFileKey(p.jsonc, "sidebarSessions");
+      var json = __cdbEx_readFileKey(p.json, "sidebarSessions");
+      return { ok: true, enabled: (jsonc === undefined ? json : jsonc) === true,
+        lockedByJsonc: jsonc !== undefined ? true : null };
+    },
+    "cdb-sidebar-sessions:set": function (enabled) {
+      if (typeof enabled !== "boolean") return { ok: false, error: "enabled must be a boolean" };
+      if (__cdbEx_readFileKey(__cdbEx_paths().jsonc, "sidebarSessions") !== undefined) {
+        return { ok: false, lockedByJsonc: true, error: "sidebarSessions is set in claude-desktop-extra.jsonc - edit that file to change it" };
+      }
+      var res = __cdbEx_writeCfg(function (cfg) {
+        if (enabled) cfg.sidebarSessions = true;
+        else delete cfg.sidebarSessions;
+      });
+      if (!res.ok) return res;
+      if (typeof globalThis.__cdbSidebarSessionsRefresh === "function") globalThis.__cdbSidebarSessionsRefresh();
+      return { ok: true, enabled: enabled, path: res.path };
+    },
+    "cdb-sidebar-sessions:pinned-read": function () {
+      var p = __cdbEx_paths();
+      return { ok: true, pinned: __cdbEx_readFileKey(p.json, "sidebarSessionsPinned") !== false };
+    },
+    "cdb-sidebar-sessions:pinned-set": function (pinned) {
+      if (typeof pinned !== "boolean") return { ok: false, error: "pinned must be a boolean" };
+      var res = __cdbEx_writeCfg(function (cfg) {
+        if (pinned) delete cfg.sidebarSessionsPinned;
+        else cfg.sidebarSessionsPinned = false;
+      });
+      if (!res.ok) return res;
+      if (typeof globalThis.__cdbSidebarSessionsRefresh === "function") globalThis.__cdbSidebarSessionsRefresh();
+      return { ok: true, pinned: pinned, path: res.path };
+    },
     "cdb-alert-icons:read": function () {
       var p = __cdbEx_paths();
       var jsonc = __cdbEx_readFileKey(p.jsonc, "githubAlertIcons");
@@ -4320,15 +4417,16 @@
 
     "cdb-code-instructions:read": function () {
       var s = __cdbEx_codeInstructionsPref();
-      return { ok: true, text: s.text, max: __cdbEx_CODE_INSTR_MAX, warning: s.warning || null, lockedByJsonc: s.locked };
+      return { ok: true, text: s.text, max: s.max, warning: s.warning || null, lockedByJsonc: s.locked };
     },
 
     "cdb-code-instructions:set": function (text) {
       if (typeof text !== "string") return { ok: false, error: "the instructions must be text" };
-      if (text.length > __cdbEx_CODE_INSTR_MAX) {
-        return { ok: false, error: "the instructions are longer than " + __cdbEx_CODE_INSTR_MAX + " characters" };
+      var pref = __cdbEx_codeInstructionsPref();
+      if (text.length > pref.max) {
+        return { ok: false, error: "the instructions are longer than " + pref.max + " characters" };
       }
-      if (__cdbEx_codeInstructionsPref().locked) {
+      if (pref.locked) {
         return { ok: false, lockedByJsonc: true,
           error: __cdbEx_CODE_INSTR_KEY + " is set in claude-desktop-extra.jsonc - edit that file to change it" };
       }
@@ -4338,7 +4436,7 @@
         else delete cfg[__cdbEx_CODE_INSTR_KEY];
       });
       if (!res.ok) return res;
-      return { ok: true, text: trimmed ? text : "", max: __cdbEx_CODE_INSTR_MAX, path: res.path };
+      return { ok: true, text: trimmed ? text : "", max: pref.max, warning: pref.limitWarning || null, path: res.path };
     },
 
     "cdb-flags:catalog": function () {
@@ -4881,6 +4979,8 @@
         __cdbEx_handlers[ch] = function () { return { ok: false, error: "message input appearance is Linux only" }; };
       } else if (ch.indexOf("cdb-github-alerts:") === 0 || ch.indexOf("cdb-alert-icons:") === 0) {
         __cdbEx_handlers[ch] = function () { return { ok: false, error: "GitHub alert callouts are Linux only" }; };
+      } else if (ch.indexOf("cdb-sidebar-sessions:") === 0) {
+        __cdbEx_handlers[ch] = function () { return { ok: false, error: "the Sessions sidebar row is Linux only" }; };
       }
     });
   }

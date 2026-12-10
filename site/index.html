@@ -756,9 +756,15 @@
   </div>
 
   <div class="stat-line">
+<<<<<<< Updated upstream
     <span class="stat"><strong data-count="total">80</strong> <a href="#patches">patches on the official build, and growing</a></span>
-    <span class="stat"><strong data-count="core">51</strong> core: where Anthropic lacks compatibility</span>
-    <span class="stat"><strong data-count="community">29</strong> community: improvements and features</span>
+    <span class="stat"><strong data-count="core">50</strong> core: where Anthropic lacks compatibility</span>
+    <span class="stat"><strong data-count="community">30</strong> community: improvements and features</span>
+=======
+    <span class="stat"><strong data-count="total">80</strong> <a href="#patches">patches on the official build, and growing</a></span>
+    <span class="stat"><strong data-count="core">50</strong> core: where Anthropic lacks compatibility</span>
+    <span class="stat"><strong data-count="community">30</strong> community: improvements and features</span>
+>>>>>>> Stashed changes
   </div>
 </div>
 
@@ -1211,7 +1217,7 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
   <p>The optional features in Settings &rarr; Extra &rarr; Community, in the same groups the app uses. Each has its own switch; all but the Theme picker start off, and off keeps Anthropic's behavior.</p>
 
   <div class="cf-search" id="cf-search" hidden>
-    <input type="search" id="cf-filter" data-count-placeholder="features" placeholder="Filter 24 features by name or description" aria-label="Filter community features" autocomplete="off">
+    <input type="search" id="cf-filter" data-count-placeholder="features" placeholder="Filter 25 features by name or description" aria-label="Filter community features" autocomplete="off">
     <button type="button" class="cf-clear" id="cf-clear" aria-label="Clear filter" hidden>&times;</button>
   </div>
 
@@ -1220,6 +1226,10 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
       <div class="section-label">Code</div>
       <div class="cf-group-sub">Code tab: panels, files, diffs and sessions</div>
       <div class="cf-list">
+        <div class="cf-row">
+          <div class="cf-title">Sessions in the sidebar <span class="cf-hint badge-default">applies live</span></div>
+          <div class="cf-note">Add a Sessions row under Search in the Chat and Code tab sidebars (manageable in Edit sidebar and More). Opens the full list with Active and Archived tabs. Applies live.</div>
+        </div>
         <div class="cf-row">
           <div class="cf-title">Panel tabs <span class="cf-hint badge-default">applies live</span></div>
           <div class="cf-note">Shows the Code tab's side panels as tabs, so the panel you are using gets the full width. Off gives you the normal split layout back. Applies live.</div>
@@ -1355,7 +1365,11 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
 <!-- PATCHES -->
 <section id="patches" class="fade-in">
   <div class="section-label">How it works</div>
+<<<<<<< Updated upstream
   <h2><span data-count="total">80</span> patches on the official build, and growing</h2>
+=======
+  <h2><span data-count="total">80</span> patches on the official build, and growing</h2>
+>>>>>>> Stashed changes
   <p>We start from Anthropic's official Claude Desktop Linux <code>.deb</code>, apply small JavaScript patches to its <code>app.asar</code>, and repackage the result for each distro.</p>
 
   <div class="steps-grid">
@@ -1376,13 +1390,13 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
   <div class="cowork-box">
     <div class="cowork-mode">
       <div class="badge badge-default">Always on</div>
-      <div class="tier-count" data-count="core">51</div>
+      <div class="tier-count" data-count="core">50</div>
       <h3>Core patches</h3>
-      <p>Where Anthropic lacks compatibility: general Linux patches for the tray, portals, Wayland and X11, the sandbox, Cowork on non-Debian distros and more, plus the shared infrastructure the features build on (the Extra settings pages, the theme engine, profiles). In the repo they are split into <span data-count="linux">39</span> Linux fixes (<code>patches/linux/</code>) and <span data-count="coreplumbing">12</span> core plumbing patches (<code>patches/core/</code>).</p>
+      <p>Where Anthropic lacks compatibility: general Linux patches for the tray, portals, Wayland and X11, the sandbox, Cowork on non-Debian distros and more, plus the shared infrastructure the features build on (the Extra settings pages, the theme engine, profiles). In the repo they are split into <span data-count="linux">38</span> Linux fixes (<code>patches/linux/</code>) and <span data-count="coreplumbing">12</span> core plumbing patches (<code>patches/core/</code>).</p>
     </div>
     <div class="cowork-mode">
       <div class="badge badge-exp">Switchable</div>
-      <div class="tier-count" data-count="community">29</div>
+      <div class="tier-count" data-count="community">30</div>
       <h3>Community patches</h3>
       <p>Improvements and features, each behind its own switch under Settings &rarr; Extra &rarr; Community (<code>patches/community/</code>); all but the Theme picker start off. Their switches are the <a href="#community">community features</a> above.</p>
     </div>
@@ -1400,13 +1414,13 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
     </div>
     <div class="pc-tiers" role="group" aria-label="Patch tier">
       <button type="button" class="pc-tier active" data-tier="all" aria-pressed="true">All (80)</button>
-      <button type="button" class="pc-tier" data-tier="core" aria-pressed="false">Core (51)</button>
-      <button type="button" class="pc-tier" data-tier="community" aria-pressed="false">Community (29)</button>
+      <button type="button" class="pc-tier" data-tier="core" aria-pressed="false">Core (50)</button>
+      <button type="button" class="pc-tier" data-tier="community" aria-pressed="false">Community (30)</button>
     </div>
   </div>
   <div id="pc-groups">
     <div class="cf-group pc-group" id="pc-community" data-tier="community">
-      <h3 class="pc-group-h">Community features <span class="pc-group-n">29</span></h3>
+      <h3 class="pc-group-h">Community features <span class="pc-group-n">30</span></h3>
       <div class="cf-group-sub">Improvements and features, each behind its own switch in Settings -&gt; Extra -&gt; Community. <code>patches/community/</code></div>
       <div class="cf-list">
         <div class="cf-row pc-row" id="patch-add_feature_theme_picker" data-tier="community">
@@ -1503,7 +1517,7 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
         </div>
         <div class="cf-row pc-row" id="patch-add_feature_code_session_instructions" data-tier="community">
           <div class="cf-title"><a class="pc-name" href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/patches/community/add_feature_code_session_instructions.nim">add_feature_code_session_instructions.nim</a> <span class="cf-hint badge-exp">Community</span></div>
-          <div class="cf-note"><strong>Code session instructions</strong> editor (Settings -&gt; Extra -&gt; Community Features -&gt; Code): your own text added to the system prompt of every new Code session, like the CLI&#x27;s <code>--append-system-prompt</code>. It goes after Anthropic&#x27;s prompt and the app&#x27;s own additions and before your organization&#x27;s instructions, through the same session option upstream uses for those, so nothing of Anthropic&#x27;s prompt is replaced. Empty by default (= upstream), read at every session start, at most 20000 characters; side chats do not get it. The <code>.jsonc</code> key <code>codeSessionInstructions</code> locks the editor; <code>claude-patches.log</code> gets one <code>[ExtraSettings] Code session instructions: N characters added</code> line per session (never the text). Idea from <a href="https://github.com/Piebald-AI/tweakcc">tweakcc</a>&#x27;s system prompt customization. <a href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/docs/code-session-instructions.md">Guide</a></div>
+          <div class="cf-note"><strong>Code session instructions</strong> editor (Settings -&gt; Extra -&gt; Community Features -&gt; Code): your own text added to the system prompt of every new Code session, like the CLI&#x27;s <code>--append-system-prompt</code>. It goes after Anthropic&#x27;s prompt and the app&#x27;s own additions and before your organization&#x27;s instructions, through the same session option upstream uses for those, so nothing of Anthropic&#x27;s prompt is replaced. Empty by default (= upstream), read at every session start, at most 50000 characters by default (<code>codeSessionInstructionsMaxChars</code> sets 1000-500000); side chats do not get it. The <code>.jsonc</code> key <code>codeSessionInstructions</code> locks the editor; <code>claude-patches.log</code> gets one <code>[ExtraSettings] Code session instructions: N characters added</code> line per session (never the text). Idea from <a href="https://github.com/Piebald-AI/tweakcc">tweakcc</a>&#x27;s system prompt customization. <a href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/docs/code-session-instructions.md">Guide</a></div>
         </div>
         <div class="cf-row pc-row" id="patch-add_feature_session_start_always_allow" data-tier="community">
           <div class="cf-title"><a class="pc-name" href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/patches/community/add_feature_session_start_always_allow.nim">add_feature_session_start_always_allow.nim</a> <span class="cf-hint badge-exp">Community</span></div>
@@ -1512,6 +1526,10 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
         <div class="cf-row pc-row" id="patch-add_feature_jira_tracker" data-tier="community">
           <div class="cf-title"><a class="pc-name" href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/patches/community/add_feature_jira_tracker.nim">add_feature_jira_tracker.nim</a> <span class="cf-hint badge-exp">Community</span></div>
           <div class="cf-note">Opt-in <strong>Jira issue tracker</strong> switch: a <strong>Jira</strong> row in the main window&#x27;s sidebar (or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd>) opens a page over the content area with your Jira Cloud tickets as a list or a board with drag and drop (presets, project filter, JQL, saved queries, subtasks, Board and Backlog moves), a read-only detail panel with an image and video viewer, status changes from a menu, and <strong>Send to agent</strong>: a new Code session in a folder you pick, with the ticket in its first message. Requests go only to your <code>*.atlassian.net</code> site or <code>api.atlassian.com</code>, with your Atlassian email and an API token encrypted with the system keyring and never sent back to a page. Off by default, applies live; off removes the row and the page and refuses every Jira call. <a href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/docs/jira-tracker.md">Setup and limits</a>; anchors: <a href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/baseline/JIRA_TRACKER_ANCHORS.md">baseline/JIRA_TRACKER_ANCHORS.md</a></div>
+        </div>
+        <div class="cf-row pc-row" id="patch-add_feature_sidebar_sessions" data-tier="community">
+          <div class="cf-title"><a class="pc-name" href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/patches/community/add_feature_sidebar_sessions.nim">add_feature_sidebar_sessions.nim</a> <span class="cf-hint badge-exp">Community</span></div>
+          <div class="cf-note"><strong>Sessions in the sidebar</strong>: a <strong>Sessions</strong> row right after <strong>Search</strong> in the Chat and Code tab sidebars (manageable in <strong>Edit sidebar</strong> and <strong>More</strong>, stored per profile as <code>sidebarSessionsPinned</code>) opens upstream&#x27;s full session/chat list (<code>/recents</code> on Chat, <code>/epitaxy/sessions</code> or <code>/code/sessions</code> on Code, with <strong>Active</strong> and <strong>Archived</strong> tabs). A page script run in every 1P (<code>claude.ai</code> / <code>claude.com</code>) and 3P (<code>app://localhost</code>, skipping <code>/setup-desktop-3p</code>) page clones an upstream row, navigates through the app&#x27;s own router (found through the React fiber tree; <code>history.pushState</code> + <code>popstate</code> as a fallback) and marks the row active on those pages; a MutationObserver keeps it in place across re-renders. Off by default, applies live; the <code>.jsonc</code> key <code>sidebarSessions</code> locks it. Guide: <a href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/docs/sidebar-sessions.md">sidebar-sessions.md</a></div>
         </div>
         <div class="cf-row pc-row" id="patch-add_feature_cu_escape_abort" data-tier="community">
           <div class="cf-title"><a class="pc-name" href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/patches/community/add_feature_cu_escape_abort.nim">add_feature_cu_escape_abort.nim</a> <span class="cf-hint badge-exp">Community</span></div>
@@ -1582,7 +1600,7 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
       </div>
     </div>
     <div class="cf-group pc-group" id="pc-linux" data-tier="core">
-      <h3 class="pc-group-h">Linux compatibility <span class="pc-group-n">39</span></h3>
+      <h3 class="pc-group-h">Linux compatibility <span class="pc-group-n">38</span></h3>
       <div class="cf-group-sub">Always on: where Anthropic lacks compatibility on Linux. <code>patches/linux/</code></div>
       <div class="cf-list">
         <div class="cf-row pc-row" id="patch-enable_local_agent_mode" data-tier="core">
@@ -1684,10 +1702,6 @@ chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage<
         <div class="cf-row pc-row" id="patch-fix_quick_entry_position" data-tier="core">
           <div class="cf-title"><a class="pc-name" href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/patches/linux/fix_quick_entry_position.nim">fix_quick_entry_position.nim</a> <span class="cf-hint badge-default">Core: Linux fix</span></div>
           <div class="cf-note">Opens <a href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/docs/quick-entry.md">Quick Entry</a> on the monitor your cursor is on rather than the primary display, and focuses the input ready to type</div>
-        </div>
-        <div class="cf-row pc-row" id="patch-fix_quick_entry_ready_wayland" data-tier="core">
-          <div class="cf-title"><a class="pc-name" href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/patches/linux/fix_quick_entry_ready_wayland.nim">fix_quick_entry_ready_wayland.nim</a> <span class="cf-hint badge-default">Core: Linux fix</span></div>
-          <div class="cf-note">Stops Quick Entry hanging on native Wayland, where the ready event never fires for a frameless transparent window</div>
         </div>
         <div class="cf-row pc-row" id="patch-fix_quick_entry_wayland_blur_guard" data-tier="core">
           <div class="cf-title"><a class="pc-name" href="https://github.com/patrickjaja/claude-desktop-extra/blob/master/patches/linux/fix_quick_entry_wayland_blur_guard.nim">fix_quick_entry_wayland_blur_guard.nim</a> <span class="cf-hint badge-default">Core: Linux fix</span></div>

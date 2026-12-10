@@ -63,6 +63,18 @@
     githubAlertsSet: function (enabled) {
       return ipcRenderer.invoke("cdb-github-alerts:set", enabled === true);
     },
+    sidebarSessionsRead: function () {
+      return ipcRenderer.invoke("cdb-sidebar-sessions:read");
+    },
+    sidebarSessionsSet: function (enabled) {
+      return ipcRenderer.invoke("cdb-sidebar-sessions:set", enabled === true);
+    },
+    sidebarSessionsPinnedRead: function () {
+      return ipcRenderer.invoke("cdb-sidebar-sessions:pinned-read");
+    },
+    sidebarSessionsPinnedSet: function (pinned) {
+      return ipcRenderer.invoke("cdb-sidebar-sessions:pinned-set", pinned === true);
+    },
     githubAlertIconsRead: function () {
       return ipcRenderer.invoke("cdb-alert-icons:read");
     },
@@ -174,7 +186,7 @@
       return ipcRenderer.invoke("cdb-code-instructions:read");
     },
     codeInstructionsSet: function (text) {
-      return ipcRenderer.invoke("cdb-code-instructions:set", typeof text === "string" ? text.slice(0, 20001) : null);
+      return ipcRenderer.invoke("cdb-code-instructions:set", typeof text === "string" ? text.slice(0, 500001) : null);
     },
 
     autoArchiveGraceRead: function (sessionId) { return sessionId === undefined ? ipcRenderer.invoke("cdb-archive-grace:read") : ipcRenderer.invoke("cdb-archive-grace:read", sessionId); },

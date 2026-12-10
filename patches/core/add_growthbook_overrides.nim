@@ -72,12 +72,13 @@ const EXPECTED_PATCHES = 2
 # belongs to, defaulting to null) is stored next to the source tag, joined by a
 # comma:
 #   function RZt(e,t,n=null){X_=t,cZt=n;let r=Y_;Y_=NZt(e);let i=Object.keys(Y_).length,...
-# 18.57950: a quoted flag read sits between the key count and the log call
-# (`s=Kg("3808318891")!=="off";`); the gap may hold double quotes (not backticks).
 # Both the optional third `x=null` parameter and the optional extra `,a=b`
 # store are accepted; the transform call and log-line anchor are unchanged.
+# v18.57950.2 shape: adds `o=Object.keys(r).filter((e=>!(e in Mg))),s=$g("3808318891")!=="off";`
+# between `Object.keys(Mg).length` and `"[growthbook] loaded %d features (%d changed)"`,
+# so the tail span can contain quotes and exceeds 200 chars (matched as brace-free <= 400 chars).
 const SETTER_PAT =
-  re2"""(function [\w$]+\(([\w$]+),[\w$]+(?:,[\w$]+=null)?\)\{[\w$]+=[\w$]+(?:,[\w$]+=[\w$]+)?;(?:const|let|var) [\w$]+=[\w$]+;[\w$]+=)([\w$]+\(([\w$]+)\))(;(?:const|let|var) [\w$]+=Object\.keys\([\w$]+\)\.length[^`]{0,100}[^`]{0,100}[^`]{0,100}["`]\[growthbook\] loaded %d features \(%d changed\)["`])"""
+  re2"""(function [\w$]+\(([\w$]+),[\w$]+(?:,[\w$]+=null)?\)\{[\w$]+=[\w$]+(?:,[\w$]+=[\w$]+)?;(?:const|let|var) [\w$]+=[\w$]+;[\w$]+=)([\w$]+\(([\w$]+)\))(;(?:const|let|var) [\w$]+=Object\.keys\([\w$]+\)\.length[^{}]{0,100}[^{}]{0,100}[^{}]{0,100}[^{}]{0,100}["`]\[growthbook\] loaded %d features \(%d changed\)["`])"""
 
 proc apply*(input: string): string =
   result = input
