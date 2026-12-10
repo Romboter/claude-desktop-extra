@@ -11,7 +11,7 @@ index 1647048..32678d7 100644
    var SITE_RE = /^https:\/\/[a-z0-9][a-z0-9-]*\.atlassian\.net\/?$/;
    var CLOUD_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 diff --git a/js/jira_tracker_main.js b/js/jira_tracker_main.js
-index 2c96b2e..e154151 100644
+index 43d18de..1a96f06 100644
 --- a/js/jira_tracker_main.js
 +++ b/js/jira_tracker_main.js
 @@ -1,6 +1,6 @@
@@ -84,7 +84,7 @@ index ab8797c..d6f3db3 100644
          s.folders[f.project] = f.path;
          s.folders = cleanFolders(s.folders);
 diff --git a/js/jira_tracker_view.js b/js/jira_tracker_view.js
-index e70ecf5..6c00f52 100644
+index 44cd0cc..6c0aaef 100644
 --- a/js/jira_tracker_view.js
 +++ b/js/jira_tracker_view.js
 @@ -1,6 +1,6 @@
@@ -113,7 +113,7 @@ index e926faf..ca0926e 100644
    assert.equal(withSort("assignee = currentUser()", "updated"), "assignee = currentUser() ORDER BY updated DESC");
    assert.equal(withSort("assignee = currentUser()", "priority"), "assignee = currentUser() ORDER BY priority DESC, updated DESC");
 diff --git a/scripts/tests/community/test-jira-ipc.mjs b/scripts/tests/community/test-jira-ipc.mjs
-index dfa49bd..af35240 100644
+index a7012ab..30aa532 100644
 --- a/scripts/tests/community/test-jira-ipc.mjs
 +++ b/scripts/tests/community/test-jira-ipc.mjs
 @@ -233,8 +233,18 @@ try {
@@ -137,7 +137,7 @@ index dfa49bd..af35240 100644
    });
    await test("bridge: fixed jira channels, shaped arguments; preload: fixed methods", () => {
      const calls = []; let exposed = null;
-@@ -752,9 +762,11 @@ try {
+@@ -754,9 +764,11 @@ try {
    const RECT = { x: 260, y: 0, width: 940, height: 800 };
    const on = (w) => w.call("cdb-jira-pref:set", w.claude, { enabled: true });
  

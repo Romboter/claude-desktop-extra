@@ -1,5 +1,5 @@
 diff --git a/js/extra_settings_bridge.js b/js/extra_settings_bridge.js
-index 23a274b..d71d9fd 100644
+index 66bf650..13e0605 100644
 --- a/js/extra_settings_bridge.js
 +++ b/js/extra_settings_bridge.js
 @@ -63,6 +63,18 @@
@@ -21,7 +21,7 @@ index 23a274b..d71d9fd 100644
      githubAlertIconsRead: function () {
        return ipcRenderer.invoke("cdb-alert-icons:read");
      },
-@@ -173,6 +185,8 @@
+@@ -179,6 +191,8 @@
  
      autoArchiveGraceRead: function (sessionId) { return sessionId === undefined ? ipcRenderer.invoke("cdb-archive-grace:read") : ipcRenderer.invoke("cdb-archive-grace:read", sessionId); },
      autoArchiveGraceSet: function (minutes) { return ipcRenderer.invoke("cdb-archive-grace:set", minutes); },
@@ -31,10 +31,10 @@ index 23a274b..d71d9fd 100644
      // the session id only; main validates it and writes upstream's own
      // per-session "Auto-archive on merge or close" = false.
 diff --git a/js/extra_settings_main.js b/js/extra_settings_main.js
-index 8a47701..f890116 100644
+index 53804cf..04af328 100644
 --- a/js/extra_settings_main.js
 +++ b/js/extra_settings_main.js
-@@ -477,10 +477,38 @@
+@@ -535,10 +535,38 @@
      var value = __cdbEx_readFileKey(p.json, __cdbEx_AAG_KEY);
      return { value: __cdbEx_aagValid(value) ? value : 0, locked: false, warning: warning };
    }
@@ -74,7 +74,7 @@ index 8a47701..f890116 100644
    // --- Computer Use: read app controls through AT-SPI (issue #306) ---------
    // Same shape as the tray switch above. The Computer Use patch asks
    // globalThis.__cdbCuAxElements?.() on every call that could involve the
-@@ -661,6 +689,8 @@
+@@ -719,6 +747,8 @@
    function __cdbEx_3pDir() {
      var ud = _app.getPath("userData");
      if (process.env.CLAUDE_USER_DATA_DIR) return ud;
@@ -83,7 +83,7 @@ index 8a47701..f890116 100644
      return /-3p$/.test(ud) ? ud : ud + "-3p";
    }
  
-@@ -3904,6 +3934,52 @@
+@@ -3995,6 +4025,52 @@
        if (typeof globalThis.__cdbGithubAlertsRefresh === "function") globalThis.__cdbGithubAlertsRefresh();
        return { ok: true, enabled: enabled, path: res.path };
      },
@@ -136,7 +136,7 @@ index 8a47701..f890116 100644
      // Reduced projection of the theme registry. cdb-themes:apply / :active stay
      // owned by the theme picker patch; only this list is ours, because the full
      // entries carry every token of every palette.
-@@ -4116,6 +4192,23 @@
+@@ -4207,6 +4283,23 @@
        if (res.ok) { try { globalThis.__cdbArchiveGraceWebRefresh?.(); } catch (e) {} }
        return res.ok ? { ok: true, minutes: minutes, path: res.path, warning: __cdbEx_aagPref().warning || null } : res;
      },
@@ -160,8 +160,8 @@ index 8a47701..f890116 100644
      // "Keep this session" in the 1P Code page: upstream's per-session
      // "Auto-archive on merge or close" = false, through the engine's own
      // session manager (js/auto_archive_grace.js defines the hook once the
-@@ -4755,8 +4848,6 @@
-         __cdbEx_handlers[ch] = function () { return { ok: false, error: "the Auto-fix author option is Linux only" }; };
+@@ -4871,8 +4964,6 @@
+         __cdbEx_handlers[ch] = function () { return { ok: false, error: "Code session instructions are Linux only" }; };
        } else if (ch.indexOf("cdb-tray:") === 0) {
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "the tray icon switch is Linux only" }; };
 -      } else if (ch.indexOf("cdb-archive-grace:") === 0) {
@@ -170,7 +170,7 @@ index 8a47701..f890116 100644
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "the Auto-fix ready-to-merge wake is Linux only" }; };
        } else if (ch.indexOf("cdb-session-start:") === 0) {
 diff --git a/js/extra_settings_page.js b/js/extra_settings_page.js
-index a81fa02..a7015b6 100644
+index b15b874..9e5f8ca 100644
 --- a/js/extra_settings_page.js
 +++ b/js/extra_settings_page.js
 @@ -588,12 +588,12 @@
@@ -192,7 +192,7 @@ index a81fa02..a7015b6 100644
    if (/^Win/.test((typeof navigator !== "undefined" && navigator.platform) || "")) {
      NAV_ITEMS = NAV_ITEMS.filter(function (it) { return WINDOWS_NAV[it.kind] === true; });
    }
-@@ -3077,8 +3077,8 @@
+@@ -3147,8 +3147,8 @@
    function restartButton() {
      var restart = el("button", "cdbx-btn", "Restart now");
      restart.type = "button";
@@ -203,7 +203,7 @@ index a81fa02..a7015b6 100644
      restart.addEventListener("click", function () {
        restart.disabled = true;
        restart.textContent = "Restarting...";
-@@ -3281,6 +3281,76 @@
+@@ -3351,6 +3351,76 @@
      return { head: head, host: host, spec: spec };
    }
  
@@ -280,7 +280,7 @@ index a81fa02..a7015b6 100644
    // --- Code: Auto-fix notices (ready to merge, comments after merge) -------
    // Off by default. Main side: cdb-autofix-merge-ready:* in
    // js/extra_settings_main.js; the wrappers in
-@@ -4014,6 +4084,44 @@
+@@ -4084,6 +4154,44 @@
      });
    }
  
@@ -325,7 +325,7 @@ index a81fa02..a7015b6 100644
    function renderGithubAlertsRow(panel) {
      return renderToggleRow(panel, {
        section: "Chat appearance",
-@@ -4109,7 +4217,8 @@
+@@ -4179,7 +4287,8 @@
        var active = result.active || null;
  
        function card(entry) {
@@ -335,7 +335,7 @@ index a81fa02..a7015b6 100644
          node.type = "button";
  
          var dots = el("div", "cdbx-dots");
-@@ -4129,7 +4238,7 @@
+@@ -4199,7 +4308,7 @@
          node.appendChild(dots);
          node.appendChild(el("div", "cdbx-cardname", entry.displayName));
          node.appendChild(el("div", "cdbx-badge",
@@ -344,7 +344,7 @@ index a81fa02..a7015b6 100644
  
          node.addEventListener("click", function () {
            api.themesApply(entry.name).then(function (res) {
-@@ -4178,6 +4287,14 @@
+@@ -4248,6 +4357,14 @@
            shown++;
          });
  
@@ -359,15 +359,15 @@ index a81fa02..a7015b6 100644
          THEME_SECTIONS.forEach(function (section) {
            var list = buckets[section.key];
            if (!list || !list.length) return;
-@@ -4254,6 +4371,7 @@
-       renderTranscriptLimitsRow,
+@@ -4325,6 +4442,7 @@
+       renderCodeInstructionsRow,
        renderSessionStartAlwaysAllowRow,
        renderJiraTrackerRow,
 +      renderCacheWarmRow,
        { title: "Pull requests", sub: "Auto-fix and auto-archive for your GitHub PRs", items: [
          renderAutoFixAuthorRow,
          renderAutoFixMergeReadyRow,
-@@ -4271,6 +4389,8 @@
+@@ -4342,6 +4460,8 @@
        renderFrostedReplyFieldRow,
        renderGithubAlertsRow,
        renderGithubAlertIconsRow,
@@ -376,7 +376,7 @@ index a81fa02..a7015b6 100644
        renderDevToolsRow
      ] },
      { title: "Models and 3P", sub: "Extra models and gateway options", items: [
-@@ -4281,6 +4401,28 @@
+@@ -4352,6 +4472,28 @@
        renderCuEscapeAbortRow
      ] }
    ];
@@ -405,7 +405,7 @@ index a81fa02..a7015b6 100644
  
    function renderFeatures(panel, target) {
      clear(panel);
-@@ -4730,7 +4872,7 @@
+@@ -4801,7 +4943,7 @@
  
  
        var files = el("div", "cdbx-note cdbx-models-files",
@@ -414,7 +414,7 @@ index a81fa02..a7015b6 100644
          "Routing changes (a key, a model, a provider) reach open sessions at once through " + (st.paths && st.paths.routes) +
          ". New models show in the picker after the Code tab reloads. Sub-agent types, the default sub-agent " +
          "model, the small/fast model and the system-prompt line are handed to each session as it opens. A " +
-@@ -5048,7 +5190,7 @@
+@@ -5119,7 +5261,7 @@
        var url = field(form, "Base URL", input("text", existing ? existing.baseUrl : "", "https://api.example.com/anthropic"),
          "The Anthropic-compatible endpoint; /v1/messages is appended.");
        var key = field(form, "API key", input("password", "", existing && existing.keyOk ? "stored - type to replace" : "API key"),
@@ -423,7 +423,7 @@ index a81fa02..a7015b6 100644
        var modelsUrl = field(form, "Models list URL", input("text", existing ? existing.modelsUrl || "" : "", "optional - found automatically"),
          "Where the provider lists its models (GET, OpenAI or Anthropic shape), on the base URL's host - the key " +
          "goes nowhere else. Left empty, fetch models tries the preset's address, then <base URL>/v1/models, " +
-@@ -5554,9 +5696,8 @@
+@@ -5625,9 +5767,8 @@
      var notice = el("div", "cdbx-notice");
      notice.appendChild(el("div", "cdbx-notice-title", "Changes here require a restart of Claude Desktop"));
      notice.appendChild(el("div", "cdbx-notice-body",
@@ -435,7 +435,7 @@ index a81fa02..a7015b6 100644
      var restart = restartButton();
      notice.appendChild(restart);
      panel.appendChild(notice);
-@@ -7299,7 +7440,23 @@
+@@ -7372,7 +7513,23 @@
      return baseTier + 1.5;
    }
  
@@ -459,7 +459,7 @@ index a81fa02..a7015b6 100644
      var q = (rawQuery || "").trim().toLowerCase();
      if (!q) return [];
      var tokens = q.split(/\s+/).filter(Boolean);
-@@ -7341,6 +7498,8 @@
+@@ -7414,6 +7571,8 @@
      for (var j = 0; j < EXTRA_SEARCH_STATIC.length; j++) {
        var item = EXTRA_SEARCH_STATIC[j];
        if (!kinds[item.kind]) continue;
@@ -468,7 +468,7 @@ index a81fa02..a7015b6 100644
        pool.push({
          kind: item.kind,
          title: item.title,
-@@ -7350,6 +7509,11 @@
+@@ -7423,6 +7582,11 @@
          target: item.section ? { section: item.section } : item.rowTitle ? { rowTitle: item.rowTitle } : null
        });
      }
@@ -525,10 +525,10 @@ index 38265f3..9355c1f 100644
  __cdbPk_win.loadFile(a.html);
  __cdbPk_log("window opened ("+a.html+")");
 diff --git a/patches/core/add_feature_custom_themes.nim b/patches/core/add_feature_custom_themes.nim
-index 9b0a6d6..c8dd48c 100644
+index 5ea2068..7d95201 100644
 --- a/patches/core/add_feature_custom_themes.nim
 +++ b/patches/core/add_feature_custom_themes.nim
-@@ -244,7 +244,7 @@ static:
+@@ -243,7 +243,7 @@ static:
  # Head of the injected IIFE: helpers + the curated built-in themes.
  const THEME_INJECTION_JS_HEAD =
    """;(function(){
@@ -566,10 +566,10 @@ index f03ea70..0c45304 100644
        # Groups: 0 the cache assigned, 1 the cache the IIFE returns, 2 the memo,
        # 3 the getter, 4 the cache the getter returns. 0, 1 and 4 must agree.
 diff --git a/scripts/tests/core/test-extra-settings-dom.mjs b/scripts/tests/core/test-extra-settings-dom.mjs
-index 402441e..671d349 100644
+index 45f5a88..d0fa609 100644
 --- a/scripts/tests/core/test-extra-settings-dom.mjs
 +++ b/scripts/tests/core/test-extra-settings-dom.mjs
-@@ -1108,7 +1108,7 @@ async function featuresPanel(featuresItem) {
+@@ -1129,7 +1129,7 @@ async function featuresPanel(featuresItem) {
      ok(titlesIn(subGroup[0]).join("|") === "Trusted Auto-fix PR authors|Auto-fix notices: ready to merge, comments after merge|Auto-archive delay after a PR merges or closes",
         "Pull requests rows: " + titlesIn(subGroup[0]).join("|"));
      // The harness bridge has no tray or developer-tools halves, so those two rows are skipped here.
@@ -578,7 +578,7 @@ index 402441e..671d349 100644
      ok(titlesIn(topGroups[1]).join("|") === appOrder.filter(function (t) { return titlesIn(topGroups[1]).indexOf(t) >= 0; }).join("|") &&
         titlesIn(topGroups[1]).length >= 4,
         "App and window rows in order: " + titlesIn(topGroups[1]).join("|"));
-@@ -4022,11 +4022,34 @@ async function run() {
+@@ -4043,11 +4043,34 @@ async function run() {
    const box = navbox();
  
    // --- the Windows build: the page runs with navigator.platform "Win32" and
@@ -617,7 +617,7 @@ index 402441e..671d349 100644
      window.__cmConfig = { ok: true, enabled: true, configured: true, lockedByJsonc: false, source: "default",
        surfaces: ["ccd", "code"], models: 1, webSearch: "", webSearchLocked: false,
        smallFastModel: "", smallFastModelLocked: false, searchConflict: "", subagentModel: "", subagentModelLocked: false,
-@@ -4042,8 +4065,8 @@ async function run() {
+@@ -4063,8 +4086,8 @@ async function run() {
          keySource: "stored", preset: "opencode-go", sessionHeader: "x-opencode-session", effort: ["low", "max"], context: "1m",
          models: [{ id: "glm-5.3", alias: "claude-glm-5.3", listedAs: ["claude-glm-5.3[1m]"], name: "GLM-5.3",
            description: "", vision: false, thinking: true, context: "1m", effort: ["low", "max"], effortDefault: "max", badge: "", agent: false }] }] };
@@ -628,7 +628,7 @@ index 402441e..671d349 100644
        const winPanel = document.querySelector(".cdbx-panel");
        const winCard = winPanel && winPanel.querySelector(".cdbx-models-card");
        ok(!!winCard && /session header x-opencode-session/.test(winCard.querySelector(".cdbx-state").textContent),
-@@ -4081,10 +4104,10 @@ async function run() {
+@@ -4102,10 +4125,10 @@ async function run() {
          pop.appendChild(lb);
          document.body.appendChild(pop);
  
@@ -641,7 +641,7 @@ index 402441e..671d349 100644
          ok(emptyEl.style.display !== "none", "Windows search: upstream empty state stays visible when no Extra match");
  
          sIn.value = "deepseek";
-@@ -4673,6 +4696,8 @@ window.cdbExtra = {
+@@ -4694,6 +4717,8 @@ window.cdbExtra = {
    transparentChatComposerSet: function (on) { window.__transparentReply=on; return Promise.resolve({ok:true}); },
    githubAlertsRead: function () { return Promise.resolve(window.__ghAlertsState || { ok: true, enabled: !!window.__ghAlertsOn, lockedByJsonc: null }); },
    githubAlertsSet: function (on) { window.__ghAlertsCalls = (window.__ghAlertsCalls || []).concat([on]); window.__ghAlertsOn = on; return Promise.resolve({ ok: true, enabled: on }); },
