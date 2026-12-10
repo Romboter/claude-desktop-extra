@@ -21,7 +21,7 @@ index da0cf33..6050928 100644
    var _electron = require("electron");
    var _URL = require("url").URL;
 diff --git a/patches/community/add_feature_auto_archive_grace.nim b/patches/community/add_feature_auto_archive_grace.nim
-index 9912f11..3c5f228 100644
+index 475f22b..7798b09 100644
 --- a/patches/community/add_feature_auto_archive_grace.nim
 +++ b/patches/community/add_feature_auto_archive_grace.nim
 @@ -92,17 +92,17 @@ proc apply*(input: string): string =
