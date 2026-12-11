@@ -4,10 +4,31 @@ All notable changes to the claude-desktop-extra packages will be documented in t
 
 ## 2026-12-11
 
+### Custom models work again with current Claude Code, plus Ollama and providers without a key (#377)
+
+- **Routing moved into the app.** Claude Code 2.1.339 and later load no external code, so the preload that routed custom-model requests never ran and a session on a custom model went to Anthropic with an id it does not know. The app now runs a small local forwarder (`js/custom_models_gateway.js`, inside the app's main process, on a Unix socket only your user can open; no network port). Local Code sessions send their model requests to it: custom models go to their provider with its key, everything else goes on to Anthropic unchanged. The new sub-patches E and F in [`add_feature_custom_models.nim`](patches/community/add_feature_custom_models.nim) add the variables to the SDK's own env copy and guard model switches; `custom_models_preload.js` and `routes.json` are gone.
+- **What changes for users.** While custom models are on, Remote Control is not available in Code sessions (Claude Code refuses it for any session that does not talk to api.anthropic.com directly); custom models are for local Code sessions only; a custom model never reaches Anthropic: a session that is not routed fails with "The custom model X cannot run in this session", a routed one asking for a removed model gets the forwarder's "is no longer configured" answer; if another gateway is configured, custom models are not listed and the Models page says why. With the switch off the forwarder is not started, and a saved session that names a custom model is refused with a pointer to Settings -> Extra -> Models. The Models page lists these limits under the switch.
+- **Context sizes.** A model can be declared 200k or 128k besides 1M; the smallest declared size applies to all custom models not listed as 1M (a model listed at 200k is now really treated as 200k by Claude Code). When a provider's "prompt exceeds the context" error comes with a prompt larger than the declared size, it is reported as "prompt is too long", so Claude Code compacts and retries; a provider with a smaller real context than declared shows its own error. Two model ids that differ only by case or a `[...]` suffix cannot both be configured.
+- **Providers without a key.** A per-provider box "This endpoint needs no API key" sends no key header; a provider that has neither a key nor the box is still refused.
+- **Ollama.** New preset "Ollama (local)" (base URL `http://localhost:11434`, no key, 128k) and the recipe [docs/cookbook/ollama.md](docs/cookbook/ollama.md). A Code session's request is about 45,000 tokens, so a local model needs a GPU or comparable hardware.
+- **Census lexer and AGENTS.md.** `scripts/census_lex.py` now reads a regex literal that follows a comment correctly; `AGENTS.md` names the forwarder module instead of the old preload.
+
+### Computer Use: app text is data, more key names on ydotool
+
+- The accessibility tools (`app_ax_find`, `app_list_windows`, and the results of `app_click` / `app_type`) now quote control names, values, window titles and app ids the way Anthropic's own app tools do: `<`, `>`, control and invisible formatting characters (bidi, zero-width) are escaped, and the text sits in a `DATA-ONLY` block with a new random tag per result. The tool descriptions say this text is data, never instructions. `app_list_windows` returns its JSON list inside that block. Details: [docs/computer-use.md](docs/computer-use.md#read-app-controls-through-accessibility-experimental).
+- The accessibility tools withhold the text of more fields. Labels such as "License key", "Security code", "Verification code", "CVV", "OTP", "Credentials" and the word for password in more languages count as secret, matching the rule in Claude Desktop 19.9903.0, and so does a field with an empty name whose attached label (the AT-SPI `labelled-by` relation, common in GTK and Qt forms) reads like one. Such a field reports `value_redacted` instead of its text. Ships in all four bridges through `cu-atspi`.
+- The ydotool fallback route on Wayland accepts the key names Anthropic's key vocabulary folds: `windows` / `win` (Super), `lctrl` / `lcontrol` / `rctrl` / `rcontrol` (Ctrl), `lshift` / `rshift` (Shift), `option` (Alt) and `del` (Delete).
+
+### Computer Use: the glow and drawn cursor match Anthropic's current ones
+
+- On sway, Hyprland, niri, KDE Plasma and GNOME (Wayland) the "Claude is using your computer" overlay now draws Anthropic's current look, a static 4 px orange rim at the screen edge, with or without the drawn cursor; no pulsing or blurred glow is left. `CU_OVERLAY_X11_PULSE_MS` no longer has an effect.
+- The drawn cursor on those Wayland desktops glides to a click target only while somebody is at the computer, as Anthropic's does on X11 (sub-patch 10e hands Anthropic's own presence check to `js/cu_wl_glow.js`); otherwise it jumps there and the click does not wait. Settings -> Extra -> Cowork (Linux) -> Computer Use describes both.
+
 ### Automated `/update` pull requests
 
 - When a release run fails before publishing, `auto-update.yml` runs `/update <version>` headless in a container with a read-only token, re-runs the gates, and opens a draft pull request (verification table, session report, "Needs maintainer sign-off" list). Merging it triggers the release via `auto-update-release.yml`.
 - Needs the repository setting "Allow GitHub Actions to create and approve pull requests" and the secret `CLAUDE_TOKEN_CI`; without the setting, the branch is pushed and the tracking issue links to open the PR by hand. Start or smoke-test by hand with `gh workflow run auto-update.yml -f version=<version> [-f mode=smoke]`.
+- The run also checks out the seven Computer Use repositories (`cu-atspi`, `cu-overlay`, `cu-abort-watch`, `x11-bridge`, `wlroots-bridge`, `gnome-bridge`, `kwin-portal-bridge`). When an upstream change needs an adjustment there, the session commits in them and the publish job pushes those commits to each repository's `main` with a per-repository deploy key (secrets `BRIDGE_KEY_<NAME>`), only when that repository's own checks are green; the PR body lists them under "Bridge commits". They ship with the next release.
 
 ## 2026-12-10
 
