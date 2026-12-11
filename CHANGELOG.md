@@ -2,7 +2,20 @@
 
 All notable changes to the claude-desktop-extra packages will be documented in this file.
 
+## 2026-12-11
+
+### Automated `/update` pull requests
+
+- When a release run fails before publishing, `auto-update.yml` runs `/update <version>` headless in a container with a read-only token, re-runs the gates, and opens a draft pull request (verification table, session report, "Needs maintainer sign-off" list). Merging it triggers the release via `auto-update-release.yml`.
+- Needs the repository setting "Allow GitHub Actions to create and approve pull requests" and the secret `CLAUDE_TOKEN_CI`; without the setting, the branch is pushed and the tracking issue links to open the PR by hand. Start or smoke-test by hand with `gh workflow run auto-update.yml -f version=<version> [-f mode=smoke]`.
+
 ## 2026-12-10
+
+### Upstream v19.9903.0 compatibility update
+
+- Updated patches, Computer Use runtime helpers, test harnesses, and baselines for **Claude Desktop v19.9903.0** (Electron 45.7.0, Claude Code CLI 2.1.341, Agent SDK 0.3.341).
+- **Patch & CU runtime re-fits:** updated [`fix_updater_state_linux.nim`](patches/linux/fix_updater_state_linux.nim) (outer `heldForAdmin` ternary), [`add_feature_window_transparency.nim`](patches/community/add_feature_window_transparency.nim) (`getDefaultWindowOptions(a.props)` pop-out arg), [`add_feature_auto_archive_grace_ion.nim`](patches/community/add_feature_auto_archive_grace_ion.nim) (`var` declarations and top-level `var` alias resolution in Rolldown-built `ion-dist`), [`fix_computer_use_linux.nim`](patches/linux/fix_computer_use_linux.nim) (`4h` nested win32 guard, `15d` comma-separated `xd` local, `17f` extracted dialog-tracking helper), [`js/cu_linux_executor.js`](js/cu_linux_executor.js) (new `claude-ui-generated://page/cu-glow/` and `mkdtemp` glow window URLs), and [`js/cu_handler_injection.js`](js/cu_handler_injection.js) (`app_read_element` lock exemption and `\p{Default_Ignorable_Code_Point}` display-name guard).
+- Refreshed the GrowthBook flag catalog (`1,751` entries, `CATALOG_EXPECTED = 1751` in [`js/growthbook_overrides.js`](js/growthbook_overrides.js) and [`docs/claude-desktop-extra.jsonc`](docs/claude-desktop-extra.jsonc)), **Extra → Deployment** schema (`274` `flatKey`s and all 8 `inferenceProvider` options incl. `anthropicAws`, `anthropicGoogleCloud`, `mantle` in [`js/extra_settings_main.js`](js/extra_settings_main.js)), `baseline/*` audits, and strict predicate/refusal census baselines.
 
 ### Sessions in the sidebar (thanks @dcelasun, #374)
 

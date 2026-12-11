@@ -60,24 +60,14 @@ proc vendorImports(
         parts[0]
     result.byExport[exported] = local
     result.byLocal[local] = exported
-  # v19: after the imports a chunk re-binds the vendor-frame names it uses
-  # (`var It=gl,aC=UK,_v=Zt,...`); the code then calls the new names. Follow
-  # one hop so `It` resolves to the export `gl` like an import local does.
-  var lastImport = -1
-  for imp in s.findAll(re2"""import\{[^}]*\}from"[^"]+";"""):
-    lastImport = imp.boundaries.b + 1
-  if lastImport >= 0 and s.continuesWith("var ", lastImport):
-    var pos = lastImport + 4
-    while true:
-      let alias = s.findAll(re2"""([\w$]+)=([\w$]+)[,;]""", pos)
-      if alias.len == 0 or alias[0].boundaries.a != pos:
-        break
-      let target = s[alias[0].group(1)]
-      if target in result.byLocal:
-        result.byLocal[s[alias[0].group(0)]] = result.byLocal[target]
-      pos = alias[0].boundaries.b + 1
-      if s[alias[0].boundaries.b] == ';':
-        break
+  # Rolldown/Vite may emit top-level `var localAlias=vendorLocal` aliases after
+  # the import block (e.g. `_v=Zt,It=gl,B9=UK`); map those back to the same
+  # vendor-frame export so both direct imports and var-aliased locals resolve.
+  for am in s.findAll(re2"""(?:^|[,;\s])([\w$]+)=([\w$]+)(?=[,;])"""):
+    let aliasLocal = s[am.group(0)]
+    let targetLocal = s[am.group(1)]
+    if targetLocal in result.byLocal and aliasLocal notin result.byLocal:
+      result.byLocal[aliasLocal] = result.byLocal[targetLocal]
 
 type Aliases = object
   vendor: string
@@ -86,7 +76,7 @@ type Aliases = object
 const subOldRe =
   re2"""\[[\w$]+,[\w$]+\]=([\w$]+)\(\),[^;]*;return [^;]*;let [^;]*?ccAutoArchiveOnPrClose===!0\)\};return [^;]*?getPreferences[^;]*?,([\w$]+)\([\w$]+,[\w$]+\),[\w$]+\}"""
 const subNewRe =
-  re2"""\{0:[\w$]+,1:[\w$]+\}=([\w$]+)\(\);return ([\w$]+)\(\(\)=>\{if\(![\w$]+\)return;(?:let|var|const) [\w$]+=[\w$]+=>\{[\w$]+\([\w$]+\.ccAutoArchiveOnPrClose===!0\)\};return [\w$]+\?\.getPreferences\?\.\(\)\.then\([\w$]+,[\w$]+\),[\w$]+\([\w$]+\)\},[\w$]+\([\w$]+\)\),[\w$]+\}"""
+  re2"""\{0:[\w$]+,1:[\w$]+\}=([\w$]+)\(\);return ([\w$]+)\(\(\)=>\{if\(![\w$]+\)return;(?:let|var) [\w$]+=[\w$]+=>\{[\w$]+\([\w$]+\.ccAutoArchiveOnPrClose===!0\)\};return [\w$]+\?\.getPreferences\?\.\(\)\.then\([\w$]+,[\w$]+\),[\w$]+\([\w$]+\)\},[\w$]+\([\w$]+\)\),[\w$]+\}"""
 const divRe =
   re2"""([\w$]+)\("div",\{role:"status","aria-live":"polite","data-find-omitted":"",className:(`[^`]*`|"[^"]*"),children:([^}]+)\}\)"""
 const onscreenRe =
@@ -94,12 +84,7 @@ const onscreenRe =
 const rowOldRe =
   re2"""function [\w$]+\([\w$]+,[\w$]+\)\{let [\w$]+=[\w$]+\(\d+\),\{repoKey:[\w$]+,sessionRef:[\w$]+,sessionRepo:[\w$]+,(?:sessionRepos:[\w$]+,)?isPrimary:[\w$]+,[\s\S]*?([\w$]+)\(([\w$]+),\{children:\[[\w$]+,[\w$]+,[\w$]+,[\w$]+,[\w$]+,[\w$]+\]\}\)\):[\w$]+\[\d+\]\}"""
 const rowNewRe =
-  re2"""function [\w$]+\([\w$]+,[\w$]+\)\{let [\w$]+=[\w$]+\(\d+\),\{repoKey:[\w$]+,sessionRef:[\w$]+,sessionRepo:[\w$]+,(?:sessionRepos:[\w$]+,)?isPrimary:[\w$]+,[\s\S]*?[\w$]+\(([\w$]+),[\w$]+\([\w$]+,[\w$]+,[\w$]+,[\w$]+,[\w$]+,[\w$]+\)\)\)\}"""
-
-# v19: the row is `function X(e){var $=J9(N),{sessionRef:..,compact:..,layout:..="band",`
-# and wraps its rows in `G2($,N,Cn(Fragment,qX(a,b,c)))` (three children, not six).
-const rowNew19Re =
-  re2"""function [\w$]+\([\w$]+\)\{var [\w$]+=[\w$]+\(\d+\),\{sessionRef:[\w$]+,compact:[\w$]+,layout:[\w$]+="band",[\s\S]*?[\w$]+\(\$,\d+,[\w$]+\(([\w$]+),[\w$]+\([\w$]+(?:,[\w$]+){0,5}\)\)\)"""
+  re2"""function [\w$]+\([\w$]+,[\w$]+\)\{(?:let|var) [\w$]+=[\w$]+\(\d+\),\{repoKey:[\w$]+,sessionRef:[\w$]+,sessionRepo:[\w$]+,(?:sessionRepos:[\w$]+,)?isPrimary:[\w$]+,[\s\S]*?[\w$]+\(([\w$]+),[\w$]+\([\w$]+,[\w$]+,[\w$]+,[\w$]+,[\w$]+,[\w$]+\)\)\)\}"""
 
 proc resolveAliases(pref, notice, row: string): Aliases =
   let subOld = pref.findAll(subOldRe)
@@ -116,7 +101,7 @@ proc resolveAliases(pref, notice, row: string): Aliases =
       )
   let divM = unique(notice, divRe, "notice div")
   let rowOld = row.findAll(rowOldRe)
-  let rowNew = row.findAll(rowNewRe) & row.findAll(rowNew19Re)
+  let rowNew = row.findAll(rowNewRe)
   let prefImports = vendorImports(pref)
   let imports = vendorImports(notice)
   let rowImports = vendorImports(row)
@@ -264,8 +249,8 @@ proc applyRail(s: string, aliases: Aliases): string =
   let imports = vendorImports(s)
   let jsxMany = imports.byExport[aliases.exports[3]]
   let jsxOne = imports.byExport[aliases.exports[2]]
-  if body[aside.group(0)] != jsxMany and
-      imports.byLocal.getOrDefault(body[aside.group(0)]) != aliases.exports[3]:
+  if body[aside.group(0)] notin imports.byLocal or
+      imports.byLocal[body[aside.group(0)]] != aliases.exports[3]:
     raise newException(ValueError, "session rail: aside is not built with jsxs")
   let name = s[site.group(0)]
   let arg = s[site.group(1)]

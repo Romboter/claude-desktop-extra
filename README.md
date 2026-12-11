@@ -96,7 +96,7 @@ sudo apt install claude-desktop-extra
 
 It replaces Anthropic's own `claude-desktop` package if installed (same files). The local Cowork VM tools come in as `Recommends`; the remaining step is Settings -> Extra -> Cowork (Linux) -> Enable KVM access, or the `kvm` group ([Cowork setup](docs/cowork.md)).
 
-Without the repo: `wget https://github.com/patrickjaja/claude-desktop-extra/releases/latest/download/claude-desktop-extra_18.57950.2-1_amd64.deb && sudo dpkg -i claude-desktop-extra_*_amd64.deb`
+Without the repo: `wget https://github.com/patrickjaja/claude-desktop-extra/releases/latest/download/claude-desktop-extra_19.9903.0-1_amd64.deb && sudo dpkg -i claude-desktop-extra_*_amd64.deb`
 </details>
 
 <a name="fedora--rhel-dnf-repository"></a>
@@ -111,7 +111,7 @@ sudo dnf install claude-desktop-extra
 
 The local Cowork VM tools come in as weak deps; the remaining step is Settings -> Extra -> Cowork (Linux) -> Enable KVM access, or the `kvm` group ([Cowork setup](docs/cowork.md)).
 
-Without the repo: `wget https://github.com/patrickjaja/claude-desktop-extra/releases/latest/download/claude-desktop-extra-18.57950.2-1.x86_64.rpm && sudo dnf install ./claude-desktop-extra-*.x86_64.rpm`
+Without the repo: `wget https://github.com/patrickjaja/claude-desktop-extra/releases/latest/download/claude-desktop-extra-19.9903.0-1.x86_64.rpm && sudo dnf install ./claude-desktop-extra-*.x86_64.rpm`
 </details>
 
 <a name="nixos--nix"></a>
@@ -134,7 +134,7 @@ A background display for Claude: `programs.claude-desktop-extra.backgroundDispla
 Works on standard and immutable distros (Bazzite, Silverblue/Kinoite, SteamOS, Universal Blue). The `claude://` handler for sign-in registers itself on first launch.
 
 ```bash
-wget https://github.com/patrickjaja/claude-desktop-extra/releases/latest/download/Claude_Desktop-18.57950.2-1-x86_64.AppImage
+wget https://github.com/patrickjaja/claude-desktop-extra/releases/latest/download/Claude_Desktop-19.9903.0-1-x86_64.AppImage
 chmod +x Claude_Desktop-*-x86_64.AppImage && ./Claude_Desktop-*-x86_64.AppImage
 ```
 
@@ -290,7 +290,7 @@ We patch the official `app.asar` at repackage time: [`patches/community/`](docs/
 
 ## Command-line flags
 
-`claude-desktop --help` lists them (`--profile=NAME`, `--toggle`, `--diagnose`, `--1p` / `--3p`, ...). Reference: [docs/command-line.md](docs/command-line.md). Environment variables (e.g. `CLAUDE_DISABLE_GPU=1` or `CLAUDE_GPU_BACKEND=angle-gl` for a white screen or GPU crash): [docs/environment-variables.md](docs/environment-variables.md).
+`claude-desktop --help` lists them (`--profile=NAME`, `--toggle`, `--diagnose`, `--1p` / `--3p`, ...). Reference: [docs/command-line.md](docs/command-line.md). Environment variables (e.g. `CLAUDE_DISABLE_GPU=1` or `CLAUDE_GPU_BACKEND=angle-gl` for a white screen or GPU crash): [docs/environment-variables.md](docs/environment-variables.md). Chromium/Electron switches that should apply to every launch go in [`~/.config/claude-desktop-flags.conf`](docs/environment-variables.md#persistent-electron-flags).
 
 ## Troubleshooting
 
