@@ -65,7 +65,7 @@ index 475f22b..7798b09 100644
  
    # What C, D, E and G sit in front of; asserted on the patched result too.
 diff --git a/scripts/tests/community/test-auto-archive-grace.mjs b/scripts/tests/community/test-auto-archive-grace.mjs
-index 321b788..b9297ed 100644
+index 54e5cb6..5b362ff 100644
 --- a/scripts/tests/community/test-auto-archive-grace.mjs
 +++ b/scripts/tests/community/test-auto-archive-grace.mjs
 @@ -217,7 +217,7 @@ await test("injected: a null lookup between sweeps keeps the deadline, OPEN clea
