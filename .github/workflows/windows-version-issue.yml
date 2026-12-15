@@ -1,0 +1,68 @@
+name: "Windows: New Version Issue"
+
+# Files one issue per new Anthropic Windows version (the RELEASES feed) that is
+# newer than our highest published windows-v release, and closes each issue once
+# a windows-v release with that version or higher exists. Notification only:
+# building is upstream-sync.yml's job.
+
+on:
+  schedule:
+    - cron: '17 * * * *'  # hourly
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  issue:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Read versions
+        id: v
+        run: |
+          latest=$(curl -fsSL --retry 3 https://downloads.claude.ai/releases/win32/x64/RELEASES \
+            | sed 's/^\xef\xbb\xbf//; s/\r$//' \
+            | sed -n 's/^[0-9A-Fa-f]\{40\} AnthropicClaude-\(.*\)-full\.nupkg [0-9]*$/\1/p' | sort -V | tail -1)
+          [ -n "$latest" ] || { echo "::error::no version in Anthropic's RELEASES"; exit 1; }
+          published=$(gh release list -R "$REPO" --limit 200 --json tagName -q '.[].tagName' \
+            | sed -n 's/^windows-v//p' | sort -V | tail -1)
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+          echo "Anthropic: $latest, published: ${published:-none}"
+
+      - name: Close issues that a release has caught up with
+        env:
+          PUBLISHED: ${{ steps.v.outputs.published }}
+        run: |
+          [ -n "$PUBLISHED" ] || exit 0
+          gh issue list -R "$REPO" --label new-version-windows --state open --json number,title \
+            -q '.[] | "\(.number) \(.title)"' | while read -r num title; do
+            ver=$(echo "$title" | sed -n 's/^New Claude Desktop v\([0-9.]*\) .*/\1/p')
+            [ -n "$ver" ] || continue
+            if [ "$(printf '%s\n%s\n' "$ver" "$PUBLISHED" | sort -V | tail -1)" = "$PUBLISHED" ]; then
+              gh issue close "$num" -R "$REPO" --comment "Released: windows-v${PUBLISHED} covers v${ver}."
+            fi
+          done
+
+      - name: Open an issue for a new version
+        env:
+          LATEST: ${{ steps.v.outputs.latest }}
+          PUBLISHED: ${{ steps.v.outputs.published }}
+        run: |
+          # Nothing to do when we already have this version or a higher one.
+          if [ -n "$PUBLISHED" ] && [ "$(printf '%s\n%s\n' "$LATEST" "$PUBLISHED" | sort -V | tail -1)" = "$PUBLISHED" ]; then
+            exit 0
+          fi
+          title="New Claude Desktop v${LATEST} (Windows)"
+          # --state all: a closed issue for this version must not be reopened as a duplicate.
+          if [ -n "$(gh issue list -R "$REPO" --label new-version-windows --state all --search "in:title \"$title\"" --json number -q '.[0].number')" ]; then
+            exit 0
+          fi
+          gh label create new-version-windows -R "$REPO" --color 0E8A16 \
+            --description "Anthropic shipped a new Windows version" 2>/dev/null || true
+          gh issue create -R "$REPO" --label new-version-windows --title "$title" \
+            --body "Anthropic's Windows feed now offers \`${LATEST}\` (our latest release: \`${PUBLISHED:-none}\`). [upstream-sync](https://github.com/${REPO}/actions/workflows/upstream-sync.yml) builds it; this issue closes itself once a \`windows-v\` release with this version or higher is published."
