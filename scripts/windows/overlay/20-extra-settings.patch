@@ -1,5 +1,5 @@
 diff --git a/js/extra_settings_bridge.js b/js/extra_settings_bridge.js
-index 760fbf5..c063c95 100644
+index 38c73b5..a6a2c97 100644
 --- a/js/extra_settings_bridge.js
 +++ b/js/extra_settings_bridge.js
 @@ -75,6 +75,18 @@
@@ -31,7 +31,7 @@ index 760fbf5..c063c95 100644
      // the session id only; main validates it and writes upstream's own
      // per-session "Auto-archive on merge or close" = false.
 diff --git a/js/extra_settings_main.js b/js/extra_settings_main.js
-index cf7b790..36d0530 100644
+index 4e9ba6d..5ba97da 100644
 --- a/js/extra_settings_main.js
 +++ b/js/extra_settings_main.js
 @@ -556,10 +556,38 @@
@@ -160,7 +160,7 @@ index cf7b790..36d0530 100644
      // "Keep this session" in the 1P Code page: upstream's per-session
      // "Auto-archive on merge or close" = false, through the engine's own
      // session manager (js/auto_archive_grace.js defines the hook once the
-@@ -5004,8 +5097,6 @@
+@@ -5035,8 +5128,6 @@
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "Code session instructions are Linux only" }; };
        } else if (ch.indexOf("cdb-tray:") === 0) {
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "the tray icon switch is Linux only" }; };
@@ -170,7 +170,7 @@ index cf7b790..36d0530 100644
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "the Auto-fix ready-to-merge wake is Linux only" }; };
        } else if (ch.indexOf("cdb-session-start:") === 0) {
 diff --git a/js/extra_settings_page.js b/js/extra_settings_page.js
-index d0ef7ba..8497af6 100644
+index 167211d..7a840bd 100644
 --- a/js/extra_settings_page.js
 +++ b/js/extra_settings_page.js
 @@ -588,12 +588,12 @@
@@ -405,8 +405,8 @@ index d0ef7ba..8497af6 100644
  
    function renderFeatures(panel, target) {
      clear(panel);
-@@ -4932,7 +5074,7 @@
- 
+@@ -5046,7 +5188,7 @@
+       host.appendChild(rcRow);
  
        var files = el("div", "cdbx-note cdbx-models-files",
 -        "Keys are stored in " + (st.paths && st.paths.secrets) + " (0600), never in the files below. " +
@@ -414,7 +414,7 @@ index d0ef7ba..8497af6 100644
          "Routing changes (a key, a model, a provider) reach open sessions at once. " +
          "New models show in the picker after the Code tab reloads. Sub-agent types, the default sub-agent " +
          "model, the small/fast model and the system-prompt line are handed to each session as it opens. A " +
-@@ -5255,7 +5397,7 @@
+@@ -5369,7 +5511,7 @@
        var keyStored = !!(existing && existing.keyOk && existing.keySource !== "none");
        var key = field(form, "API key", input("password", "", keyStored ? "stored - type to replace"
            : existing && existing.noKey ? "none needed - type one only if the endpoint wants it" : "API key"),
@@ -423,7 +423,7 @@ index d0ef7ba..8497af6 100644
        var noKey = field(form, "This endpoint needs no API key", checkbox(!!(existing && existing.noKey)),
          "On for a server that takes requests without a key (Ollama and other local servers): no key is sent and " +
          "none is asked for. A key typed above is still stored and sent.");
-@@ -5781,9 +5923,8 @@
+@@ -5895,9 +6037,8 @@
      var notice = el("div", "cdbx-notice");
      notice.appendChild(el("div", "cdbx-notice-title", "Changes here require a restart of Claude Desktop"));
      notice.appendChild(el("div", "cdbx-notice-body",
@@ -435,7 +435,7 @@ index d0ef7ba..8497af6 100644
      var restart = restartButton();
      notice.appendChild(restart);
      panel.appendChild(notice);
-@@ -7530,7 +7671,23 @@
+@@ -7697,7 +7838,23 @@
      return baseTier + 1.5;
    }
  
@@ -459,7 +459,7 @@ index d0ef7ba..8497af6 100644
      var q = (rawQuery || "").trim().toLowerCase();
      if (!q) return [];
      var tokens = q.split(/\s+/).filter(Boolean);
-@@ -7572,6 +7729,8 @@
+@@ -7739,6 +7896,8 @@
      for (var j = 0; j < EXTRA_SEARCH_STATIC.length; j++) {
        var item = EXTRA_SEARCH_STATIC[j];
        if (!kinds[item.kind]) continue;
@@ -468,7 +468,7 @@ index d0ef7ba..8497af6 100644
        pool.push({
          kind: item.kind,
          title: item.title,
-@@ -7581,6 +7740,11 @@
+@@ -7748,6 +7907,11 @@
          target: item.section ? { section: item.section } : item.rowTitle ? { rowTitle: item.rowTitle } : null
        });
      }
@@ -547,10 +547,10 @@ index 5ea2068..7d95201 100644
  var __cdb_readCfg=function(p){var r=__cdb_readRaw(p);if(r===null)return null;try{return JSON.parse(__cdb_stripJsonc(r))}catch(e){__cdb_parseFailed=true;__cdb_log("Error parsing "+p+": "+e.message);return null}};
  // One theme per file from themes.d/. A file is either the theme object itself (name =
 diff --git a/patches/core/add_feature_extra_settings.nim b/patches/core/add_feature_extra_settings.nim
-index f03ea70..0c45304 100644
+index 466c689..3223ac3 100644
 --- a/patches/core/add_feature_extra_settings.nim
 +++ b/patches/core/add_feature_extra_settings.nim
-@@ -305,6 +305,14 @@ proc apply*(input: string): string =
+@@ -312,6 +312,14 @@ proc apply*(input: string): string =
      elif landed.len > 1:
        echo "  [FAIL] VM probe capture: " & $landed.len & " end-state hits (expected 1)"
        quit(1)
@@ -566,7 +566,7 @@ index f03ea70..0c45304 100644
        # Groups: 0 the cache assigned, 1 the cache the IIFE returns, 2 the memo,
        # 3 the getter, 4 the cache the getter returns. 0, 1 and 4 must agree.
 diff --git a/scripts/tests/core/test-extra-settings-dom.mjs b/scripts/tests/core/test-extra-settings-dom.mjs
-index 9d21b4b..cb611f8 100644
+index be5088b..e75d5bd 100644
 --- a/scripts/tests/core/test-extra-settings-dom.mjs
 +++ b/scripts/tests/core/test-extra-settings-dom.mjs
 @@ -1164,7 +1164,7 @@ async function featuresPanel(featuresItem) {
@@ -578,7 +578,7 @@ index 9d21b4b..cb611f8 100644
      ok(titlesIn(topGroups[1]).join("|") === appOrder.filter(function (t) { return titlesIn(topGroups[1]).indexOf(t) >= 0; }).join("|") &&
         titlesIn(topGroups[1]).length >= 4,
         "App and window rows in order: " + titlesIn(topGroups[1]).join("|"));
-@@ -4253,11 +4253,34 @@ async function run() {
+@@ -4395,11 +4395,34 @@ async function run() {
    const box = navbox();
  
    // --- the Windows build: the page runs with navigator.platform "Win32" and
@@ -617,7 +617,7 @@ index 9d21b4b..cb611f8 100644
      window.__cmConfig = { ok: true, enabled: true, configured: true, lockedByJsonc: false, source: "default",
        surfaces: ["ccd", "code"], models: 1, webSearch: "", webSearchLocked: false,
        smallFastModel: "", smallFastModelLocked: false, searchConflict: "", subagentModel: "", subagentModelLocked: false,
-@@ -4273,8 +4296,8 @@ async function run() {
+@@ -4415,8 +4438,8 @@ async function run() {
          keySource: "stored", preset: "opencode-go", sessionHeader: "x-opencode-session", effort: ["low", "max"], context: "1m",
          models: [{ id: "glm-5.3", alias: "claude-glm-5.3", listedAs: ["claude-glm-5.3[1m]"], name: "GLM-5.3",
            description: "", vision: false, thinking: true, context: "1m", effort: ["low", "max"], effortDefault: "max", badge: "", agent: false }] }] };
@@ -628,7 +628,7 @@ index 9d21b4b..cb611f8 100644
        const winPanel = document.querySelector(".cdbx-panel");
        const winCard = winPanel && winPanel.querySelector(".cdbx-models-card");
        ok(!!winCard && /session header x-opencode-session/.test(winCard.querySelector(".cdbx-state").textContent),
-@@ -4312,10 +4335,10 @@ async function run() {
+@@ -4457,10 +4480,10 @@ async function run() {
          pop.appendChild(lb);
          document.body.appendChild(pop);
  
@@ -641,7 +641,7 @@ index 9d21b4b..cb611f8 100644
          ok(emptyEl.style.display !== "none", "Windows search: upstream empty state stays visible when no Extra match");
  
          sIn.value = "deepseek";
-@@ -4904,6 +4927,8 @@ window.cdbExtra = {
+@@ -5052,6 +5075,8 @@ window.cdbExtra = {
    transparentChatComposerSet: function (on) { window.__transparentReply=on; return Promise.resolve({ok:true}); },
    githubAlertsRead: function () { return Promise.resolve(window.__ghAlertsState || { ok: true, enabled: !!window.__ghAlertsOn, lockedByJsonc: null }); },
    githubAlertsSet: function (on) { window.__ghAlertsCalls = (window.__ghAlertsCalls || []).concat([on]); window.__ghAlertsOn = on; return Promise.resolve({ ok: true, enabled: on }); },

@@ -12,14 +12,14 @@ index dffbee5..1cabb5f 100644
      return;
    }
 diff --git a/patches/community/add_feature_custom_models.nim b/patches/community/add_feature_custom_models.nim
-index 323564f..134e60e 100644
+index 1790595..20a8234 100644
 --- a/patches/community/add_feature_custom_models.nim
 +++ b/patches/community/add_feature_custom_models.nim
-@@ -140,6 +140,7 @@ const GATEWAY_DEF = gatewayDefLine(GATEWAY_JS)
+@@ -184,6 +184,7 @@ const GATEWAY_DEF = gatewayDefLine(GATEWAY_JS)
  # cliEnv() is awaited (the body is an async function): while the feature is
  # on it waits for a gateway start in flight, so the first session after the
  # app starts is routed.
 +# Since v18.19841.1 a boolean local joins them: `let h,g=!1,_=r.oauthAccount?.orgId,v=await t.wN(r.sessionEnv,..`.
- proc envSplice(base: string): string =
-   "{..." & base &
-     ".sessionEnv,...((globalThis.__cdbCustomModels&&await globalThis.__cdbCustomModels.cliEnv(" &
+ #
+ # cliEnv() is also handed the session's id - the method's FIRST argument, so
+ # the function's SECOND parameter, which the body itself stamps as the CLI's
