@@ -25,7 +25,7 @@ jobs:
         id: v
         run: |
           latest=$(curl -fsSL --retry 3 https://downloads.claude.ai/releases/win32/x64/RELEASES \
-            | tr -d '\r' \
+            | sed 's/^\xef\xbb\xbf//; s/\r$//' \
             | sed -n 's/^[0-9A-Fa-f]\{40\} AnthropicClaude-\(.*\)-full\.nupkg [0-9]*$/\1/p' | sort -V | tail -1)
           [ -n "$latest" ] || { echo "::error::no version in Anthropic's RELEASES"; exit 1; }
           published=$(gh release list -R "$REPO" --limit 200 --json tagName -q '.[].tagName' \
