@@ -21,7 +21,7 @@ index da0cf33..6050928 100644
    var _electron = require("electron");
    var _URL = require("url").URL;
 diff --git a/patches/community/add_feature_auto_archive_grace.nim b/patches/community/add_feature_auto_archive_grace.nim
-index 475f22b..7798b09 100644
+index 475f22b..876eee7 100644
 --- a/patches/community/add_feature_auto_archive_grace.nim
 +++ b/patches/community/add_feature_auto_archive_grace.nim
 @@ -92,17 +92,17 @@ proc apply*(input: string): string =
@@ -55,7 +55,7 @@ index 475f22b..7798b09 100644
      kicked &
      ")}finally{__cdbOwn&&!this.sweeping&&await this.__cdbGrace().reconcileAll()}}async __cdbOriginalArchiveSweep(" &
      kicked & "=!1){"
-@@ -121,7 +121,7 @@ proc apply*(input: string): string =
+@@ -121,11 +121,11 @@ proc apply*(input: string): string =
      "confirmed-reopen",
    )
    let cancel =
@@ -64,6 +64,21 @@ index 475f22b..7798b09 100644
      ".sessionId),"
  
    # What C, D, E and G sit in front of; asserted on the patched result too.
+-  let gateTail = re2"if\([\w$]+\)\{if\(!this\.takesShare\("
++  let gateTail = re2"if\(!?[\w$]+\)\{if\(!this\.takesShare\("
+   let shortcutTail = re2"if\(([\w$]+)=([\w$]+)\.length>0&&"
+   let lateTail =
+     re2"let [\w$]+=await [\w$]+\.(?:(?:assessRemoval|inspectSessionWorktree)\(|[\w$]+\([\w$]+\.[\w$]+,\[[\w$]+\],\{timeoutMs:[\w$]+,classifyDirt:!0\}\))"
+@@ -176,7 +176,8 @@ proc apply*(input: string): string =
+   # D: terminal gate before upstream's pre-archive GitHub/git work
+   result = once(
+     result,
+-    re2"if\(([\w$]+)&&([\w$]+)\?\.bindings===[\w$]+\([\w$]+\)&&[\w$]+-[\w$]+\.at<[\w$]+\)return;if\([\w$]+\)\{if\(!this\.takesShare\(",
++    # Since v19.28495.1 both conditions are negated locals (`if(!h&&i?.bindings===..)return;if(!h){`).
++    re2"if\(!?([\w$]+)&&([\w$]+)\?\.bindings===[\w$]+\([\w$]+\)&&[\w$]+-[\w$]+\.at<[\w$]+\)return;if\(!?[\w$]+\)\{if\(!this\.takesShare\(",
+     proc(m: RegexMatch2, s: string): string =
+       let text = s[m.boundaries]
+       let cut = text.find(")return;") + ")return;".len
 diff --git a/scripts/tests/community/test-auto-archive-grace.mjs b/scripts/tests/community/test-auto-archive-grace.mjs
 index 54e5cb6..5b362ff 100644
 --- a/scripts/tests/community/test-auto-archive-grace.mjs

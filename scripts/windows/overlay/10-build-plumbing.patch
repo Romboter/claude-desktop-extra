@@ -1,5 +1,5 @@
 diff --git a/patches/Makefile b/patches/Makefile
-index aa78297..b9436ca 100644
+index f83323e..09cf270 100644
 --- a/patches/Makefile
 +++ b/patches/Makefile
 @@ -1,9 +1,10 @@
@@ -23,7 +23,7 @@ index aa78297..b9436ca 100644
  BINS := $(SRCS:.nim=)
  
  ifeq ($(strip $(SRCS)),)
-@@ -216,5 +217,17 @@ community/add_feature_jira_tracker: \
+@@ -217,5 +218,17 @@ community/add_feature_jira_tracker: \
    ../js/jira_tracker_web_page.js
  
  
