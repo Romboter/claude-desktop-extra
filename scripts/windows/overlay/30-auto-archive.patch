@@ -21,10 +21,10 @@ index da0cf33..6050928 100644
    var _electron = require("electron");
    var _URL = require("url").URL;
 diff --git a/patches/community/add_feature_auto_archive_grace.nim b/patches/community/add_feature_auto_archive_grace.nim
-index 475f22b..876eee7 100644
+index 66746b6..d88dbe6 100644
 --- a/patches/community/add_feature_auto_archive_grace.nim
 +++ b/patches/community/add_feature_auto_archive_grace.nim
-@@ -92,17 +92,17 @@ proc apply*(input: string): string =
+@@ -94,17 +94,17 @@ proc apply*(input: string): string =
    let inactive = input[heads.group(2)]
  
    let observe =
@@ -46,7 +46,7 @@ index 475f22b..876eee7 100644
      own & "," & now & ").terminal&&this.__cdbGrace().pending(" & session & "))return;"
  
    let sweepHead = re2"async sweep\(([\w$]+)=!1\)\{"
-@@ -110,7 +110,7 @@ proc apply*(input: string): string =
+@@ -112,7 +112,7 @@ proc apply*(input: string): string =
    let kicked = input[sweeps.group(0)]
    let sweepWrapper =
      "async sweep(" & kicked &
@@ -55,7 +55,7 @@ index 475f22b..876eee7 100644
      kicked &
      ")}finally{__cdbOwn&&!this.sweeping&&await this.__cdbGrace().reconcileAll()}}async __cdbOriginalArchiveSweep(" &
      kicked & "=!1){"
-@@ -121,11 +121,11 @@ proc apply*(input: string): string =
+@@ -123,7 +123,7 @@ proc apply*(input: string): string =
      "confirmed-reopen",
    )
    let cancel =
@@ -64,26 +64,11 @@ index 475f22b..876eee7 100644
      ".sessionId),"
  
    # What C, D, E and G sit in front of; asserted on the patched result too.
--  let gateTail = re2"if\([\w$]+\)\{if\(!this\.takesShare\("
-+  let gateTail = re2"if\(!?[\w$]+\)\{if\(!this\.takesShare\("
-   let shortcutTail = re2"if\(([\w$]+)=([\w$]+)\.length>0&&"
-   let lateTail =
-     re2"let [\w$]+=await [\w$]+\.(?:(?:assessRemoval|inspectSessionWorktree)\(|[\w$]+\([\w$]+\.[\w$]+,\[[\w$]+\],\{timeoutMs:[\w$]+,classifyDirt:!0\}\))"
-@@ -176,7 +176,8 @@ proc apply*(input: string): string =
-   # D: terminal gate before upstream's pre-archive GitHub/git work
-   result = once(
-     result,
--    re2"if\(([\w$]+)&&([\w$]+)\?\.bindings===[\w$]+\([\w$]+\)&&[\w$]+-[\w$]+\.at<[\w$]+\)return;if\([\w$]+\)\{if\(!this\.takesShare\(",
-+    # Since v19.28495.1 both conditions are negated locals (`if(!h&&i?.bindings===..)return;if(!h){`).
-+    re2"if\(!?([\w$]+)&&([\w$]+)\?\.bindings===[\w$]+\([\w$]+\)&&[\w$]+-[\w$]+\.at<[\w$]+\)return;if\(!?[\w$]+\)\{if\(!this\.takesShare\(",
-     proc(m: RegexMatch2, s: string): string =
-       let text = s[m.boundaries]
-       let cut = text.find(")return;") + ")return;".len
 diff --git a/scripts/tests/community/test-auto-archive-grace.mjs b/scripts/tests/community/test-auto-archive-grace.mjs
-index 54e5cb6..5b362ff 100644
+index 99037e7..816a945 100644
 --- a/scripts/tests/community/test-auto-archive-grace.mjs
 +++ b/scripts/tests/community/test-auto-archive-grace.mjs
-@@ -217,7 +217,7 @@ await test("injected: a null lookup between sweeps keeps the deadline, OPEN clea
+@@ -225,7 +225,7 @@ await test("injected: a null lookup between sweeps keeps the deadline, OPEN clea
    b.clock.now += 10 * 60000; b.engine.state = "open"; await b.check();
    b.clock.now += 10 * 60000; b.engine.state = "merged"; assert.equal(await b.check(), "lookup", "after OPEN a re-merge starts a fresh grace");
  });
@@ -92,7 +77,7 @@ index 54e5cb6..5b362ff 100644
    const { h, engine, clock, context, check } = patchedEngine();
    assert.equal(await check(), "");
    clock.now += 14 * 60000; engine.freshReopen(h.session, [{}]); h.session.prs[0].state = "CLOSED";
-@@ -225,14 +225,15 @@ await test("injected: confirmed reopen cancels the old clock and a stale CLOSED
+@@ -233,7 +233,8 @@ await test("injected: confirmed reopen cancels the old clock and a stale CLOSED
    assert.equal(await check(), "", "the CLOSED binding got its own new grace");
    assert.equal(await check(true), "inspect,archive", "inactivity is unchanged");
    await engine.sweep(); assert.equal(engine.calls.includes("sweep"), true);
@@ -101,16 +86,8 @@ index 54e5cb6..5b362ff 100644
 +  context.process.platform = "darwin"; assert.equal(await check(), "share,remembered,inspect,archive");
    const zero = patchedEngine(0); assert.equal(await zero.check(), "share,remembered,inspect,archive", "immediate is upstream");
  });
- 
- await test("settings IPC: default, persistence, jsonc lock, validation and untouched unrelated preferences", async () => {
-   const extra = path.join(ROOT, "patches/core/add_feature_extra_settings"); fs.accessSync(extra, fs.constants.X_OK);
-   const require2 = createRequire(import.meta.url), Module = require2("module");
--  for (const platform of ["linux", "win32"]) {
-+  for (const platform of ["linux", "win32"]) { // extra_settings_main never loads on darwin; win32 works like linux (Windows build)
-     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cdb-grace-settings-")), file = path.join(dir, "extra.cjs");
-     try {
-       fs.writeFileSync(file, 'function FHa(e=[]){let t=G().type==="3p"&&ou()==="1p"?[...e,j$t]:e;a.app.isPackaged?Mj(!0,t):fj(t)}\n' + 'var Hrr,Urr;function Yrr(){return Urr??=(async()=>{let t,n,r,s;return Hrr={qemuPath:t,firmwarePath:n,virtiofsdPath:r,virtiofsdAptInstallable:!0,kvm:s},Hrr})(),Urr}function Xrr(){return Hrr}\n' + 'function nav0(){let Uy=go(Hy,"Navigation",Xy,{events:[["navigate",[["path",I]]]]});return Uy}\n');
-@@ -246,7 +247,6 @@ await test("settings IPC: default, persistence, jsonc lock, validation and untou
+ }
+@@ -255,7 +256,6 @@ await test("settings IPC: default, persistence, jsonc lock, validation and untou
        try { require2(file); } finally { Module._load = original; Object.defineProperty(process, "platform", descriptor); }
        const event = { sender: { isDestroyed: () => false, getURL: () => "https://claude.ai/settings" }, senderFrame: { parent: null } };
        const call = (channel, ...args) => handlers["cdb-archive-grace:" + channel](event, ...args);
@@ -118,7 +95,7 @@ index 54e5cb6..5b362ff 100644
        assert.equal((await call("read")).minutes, 0);
        const json = path.join(userData, "claude-desktop-extra.json"), jsonc = path.join(userData, "claude-desktop-extra.jsonc");
        const unrelated = { autoFixTrustedAuthors: ["github.com/my-app[bot]"], other: true };
-@@ -600,14 +600,14 @@ const webMainSource = () => {
+@@ -609,14 +609,14 @@ const webMainSource = () => {
  };
  await test("web main: runs the page script on dom-ready in claude.ai pages only, linux only; refresh re-runs it", async () => {
    const code = webMainSource();

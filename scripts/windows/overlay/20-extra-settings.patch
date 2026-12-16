@@ -31,7 +31,7 @@ index 38c73b5..a6a2c97 100644
      // the session id only; main validates it and writes upstream's own
      // per-session "Auto-archive on merge or close" = false.
 diff --git a/js/extra_settings_main.js b/js/extra_settings_main.js
-index 4e9ba6d..5ba97da 100644
+index 82d94aa..65e4044 100644
 --- a/js/extra_settings_main.js
 +++ b/js/extra_settings_main.js
 @@ -556,10 +556,38 @@
@@ -83,7 +83,7 @@ index 4e9ba6d..5ba97da 100644
      return /-3p$/.test(ud) ? ud : ud + "-3p";
    }
  
-@@ -4127,6 +4157,52 @@
+@@ -4145,6 +4175,52 @@
        if (typeof globalThis.__cdbGithubAlertsRefresh === "function") globalThis.__cdbGithubAlertsRefresh();
        return { ok: true, enabled: enabled, path: res.path };
      },
@@ -136,7 +136,7 @@ index 4e9ba6d..5ba97da 100644
      // Reduced projection of the theme registry. cdb-themes:apply / :active stay
      // owned by the theme picker patch; only this list is ours, because the full
      // entries carry every token of every palette.
-@@ -4339,6 +4415,23 @@
+@@ -4357,6 +4433,23 @@
        if (res.ok) { try { globalThis.__cdbArchiveGraceWebRefresh?.(); } catch (e) {} }
        return res.ok ? { ok: true, minutes: minutes, path: res.path, warning: __cdbEx_aagPref().warning || null } : res;
      },
@@ -160,7 +160,7 @@ index 4e9ba6d..5ba97da 100644
      // "Keep this session" in the 1P Code page: upstream's per-session
      // "Auto-archive on merge or close" = false, through the engine's own
      // session manager (js/auto_archive_grace.js defines the hook once the
-@@ -5035,8 +5128,6 @@
+@@ -5053,8 +5146,6 @@
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "Code session instructions are Linux only" }; };
        } else if (ch.indexOf("cdb-tray:") === 0) {
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "the tray icon switch is Linux only" }; };
@@ -525,7 +525,7 @@ index 38265f3..9355c1f 100644
  __cdbPk_win.loadFile(a.html);
  __cdbPk_log("window opened ("+a.html+")");
 diff --git a/patches/core/add_feature_custom_themes.nim b/patches/core/add_feature_custom_themes.nim
-index 5ea2068..7d95201 100644
+index b3bf2ce..dfac964 100644
 --- a/patches/core/add_feature_custom_themes.nim
 +++ b/patches/core/add_feature_custom_themes.nim
 @@ -243,7 +243,7 @@ static:
