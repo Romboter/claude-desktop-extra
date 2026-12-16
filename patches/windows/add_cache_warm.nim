@@ -70,7 +70,13 @@ proc registerSite(s: string, present: var bool): string =
   let exports = s.findAll(exportRe)
   if exports.len != 1:
     fail("register export count " & $exports.len & ", expected 1")
-  let name = escaped(s[exports[0].group(0)])
+  var name = escaped(s[exports[0].group(0)])
+  # 19.28495: the export is an alias (`VPs=RPs`, one declarator of a `var`), the function keeps
+  # its own name; follow the alias when no function carries the exported name.
+  if s.findAll(re2("function " & name & """\(([\w$]+)\)\{""")).len == 0:
+    let aliases = s.findAll(re2("[,;]" & name & """=([\w$]+)[,;]"""))
+    if aliases.len == 1:
+      name = escaped(s[aliases[0].group(0)])
   # 18.57950: the body is `Sos(),qzn(e),Dos.set(e)` (the manager goes into a store, no `VAR=E;`
   # statement any more), so the install goes in at the very start of the body.
   let sites = s.findAll(re2("function " & name & """\(([\w$]+)\)\{"""))
