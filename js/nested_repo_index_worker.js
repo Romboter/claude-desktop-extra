@@ -22,7 +22,7 @@
  * GATE: process.env.CDB_FILES_QUICK_OPEN === "1". Any failure returns the
  * caller's list unchanged, so a broken discovery can never cost the root listing.
  */
-var __CDB_NRI_SKIP = { "node_modules": 1, ".git": 1, ".venv": 1, "venv": 1, "__pycache__": 1, "dist": 1, "build": 1, "out": 1, "target": 1 };
+var __CDB_NRI_SKIP = { "node_modules": 1, ".git": 1, ".venv": 1, "venv": 1, "__pycache__": 1, "dist": 1, "build": 1, "out": 1, "target": 1, "scratch": 1 }; // scratch: throwaway copies that would outrank the real repos in search
 var __CDB_NRI_MAX = 100;
 function __cdbNriOn() {
   try { return typeof process !== "undefined" && !!process.env && process.env.CDB_FILES_QUICK_OPEN === "1"; } catch (e) { return false; }
@@ -58,7 +58,7 @@ async function __cdbNriExpand(cwd, repos, git) {
     var dirs = await __cdbNriIgnoredDirs(cwd, git);
     for (var i = 0; i < dirs.length && extra.length < __CDB_NRI_MAX; i++) {
       var rel = dirs[i];
-      if (__CDB_NRI_SKIP[rel.slice(rel.lastIndexOf("/") + 1)]) continue;
+      if (rel.split("/").some(function (seg) { return __CDB_NRI_SKIP[seg]; })) continue;
       if (isRepo(rel)) { add(rel); continue; }
       var kids = [];
       try { kids = fs.readdirSync(path.join(cwd, rel), { withFileTypes: true }); } catch (e) { continue; }
