@@ -19,11 +19,21 @@
  * that does not is looked into one level (an ignored `repos/` folder). Linked
  * worktrees (a `.git` file, not a folder) are skipped: they only repeat a repo.
  *
+ * SKIP: worktrees, build folders and (by default) scratch/ are left out; CDB_NESTED_REPO_SKIP
+ * changes the list of folder names (see __cdbNriSkipped).
  * GATE: process.env.CDB_FILES_QUICK_OPEN === "1". Any failure returns the
  * caller's list unchanged, so a broken discovery can never cost the root listing.
  */
-var __CDB_NRI_SKIP = { "node_modules": 1, ".git": 1, ".venv": 1, "venv": 1, "__pycache__": 1, "dist": 1, "build": 1, "out": 1, "target": 1, "scratch": 1 }; // scratch: throwaway copies that would outrank the real repos in search
+var __CDB_NRI_SKIP = { "node_modules": 1, ".git": 1, ".venv": 1, "venv": 1, "__pycache__": 1, "dist": 1, "build": 1, "out": 1, "target": 1 };
 var __CDB_NRI_MAX = 100;
+// Folder names whose clones are left out (any path segment). Default "scratch": throwaway
+// copies of a repo share file names with the real clone and outrank it in search.
+// CDB_NESTED_REPO_SKIP="a,b" replaces the default; set it empty to skip nothing.
+function __cdbNriSkipped(rel) {
+  var raw = process.env.CDB_NESTED_REPO_SKIP;
+  var extra = (typeof raw === "string" ? raw : "scratch").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+  return rel.split("/").some(function (seg) { return __CDB_NRI_SKIP[seg] === 1 || extra.indexOf(seg) >= 0; });
+}
 function __cdbNriOn() {
   try { return typeof process !== "undefined" && !!process.env && process.env.CDB_FILES_QUICK_OPEN === "1"; } catch (e) { return false; }
 }
@@ -58,12 +68,12 @@ async function __cdbNriExpand(cwd, repos, git) {
     var dirs = await __cdbNriIgnoredDirs(cwd, git);
     for (var i = 0; i < dirs.length && extra.length < __CDB_NRI_MAX; i++) {
       var rel = dirs[i];
-      if (rel.split("/").some(function (seg) { return __CDB_NRI_SKIP[seg]; })) continue;
+      if (__cdbNriSkipped(rel)) continue;
       if (isRepo(rel)) { add(rel); continue; }
       var kids = [];
       try { kids = fs.readdirSync(path.join(cwd, rel), { withFileTypes: true }); } catch (e) { continue; }
       for (var k = 0; k < kids.length; k++) {
-        if (kids[k].isDirectory() && !__CDB_NRI_SKIP[kids[k].name] && isRepo(rel + "/" + kids[k].name)) add(rel + "/" + kids[k].name);
+        if (kids[k].isDirectory() && !__cdbNriSkipped(kids[k].name) && isRepo(rel + "/" + kids[k].name)) add(rel + "/" + kids[k].name);
       }
     }
     return extra.length === 0 ? repos : repos.concat(extra);

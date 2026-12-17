@@ -41,6 +41,9 @@ try {
   const prefixes = (r) => r.map((x) => x.prefix).sort().join(",");
 
   ok(prefixes(await load("1")(tmp, root, "git")) === ",repos/alpha,repos/beta", "gate on: adds the two nested repos, not the plain folder");
+  const loadEnv = (skip) => { const sb = { process: { env: { CDB_FILES_QUICK_OPEN: "1", ...(skip === undefined ? {} : { CDB_NESTED_REPO_SKIP: skip }) } }, require: createRequire(import.meta.url), console }; vm.runInNewContext(readFileSync(join(ROOT, "js/nested_repo_index_worker.js"), "utf8") + "\n;globalThis.f = __cdbNriExpand;", vm.createContext(sb)); return sb.f; };
+  ok(prefixes(await loadEnv("")(tmp, root, "git")) === ",repos/alpha,repos/beta,scratch/tmpclone", "CDB_NESTED_REPO_SKIP empty: scratch is listed");
+  ok(prefixes(await loadEnv("repos")(tmp, root, "git")) === ",scratch/tmpclone", "CDB_NESTED_REPO_SKIP=repos: replaces the default");
   ok((await load("1")(tmp, root, "git")).every((x) => x.dir === (x.prefix ? join(tmp, x.prefix) : tmp)), "entries carry the absolute dir");
   ok((await load("0")(tmp, root, "git")) === root, "gate off: same list returned");
   ok((await load(undefined)(tmp, root, "git")) === root, "gate unset: same list returned");
