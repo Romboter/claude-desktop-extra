@@ -18,6 +18,7 @@ group() {
         js/transcript_limits_main.js|patches/community/add_feature_transcript_limits.nim) echo 71-transcript-limits ;;
         js/panel_tabs_main.js) echo 72-panel-tabs ;;
         patches/core/add_growthbook_overrides.nim) echo 73-growthbook-overrides ;;
+        scripts/tests/community/test-cu-escape-abort.mjs) echo 80-test-fixes ;;
         *) return 1 ;;
     esac
 }
