@@ -24,6 +24,9 @@ try {
   git(tmp, "init", "-q");
   writeFileSync(join(tmp, ".gitignore"), "repos/*\n");
   for (const r of ["alpha", "beta"]) { mkdirSync(join(tmp, "repos", r), { recursive: true }); git(join(tmp, "repos", r), "init", "-q"); }
+  // a linked worktree (.git is a FILE) only repeats a repo: skipped
+  mkdirSync(join(tmp, "repos", "wt"));
+  writeFileSync(join(tmp, "repos", "wt", ".git"), "gitdir: ../alpha/.git/worktrees/wt\n");
   mkdirSync(join(tmp, "repos", "not-a-repo"));
   writeFileSync(join(tmp, "repos", "not-a-repo", "x.txt"), "x");
 

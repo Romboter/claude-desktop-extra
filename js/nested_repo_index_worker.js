@@ -16,13 +16,14 @@
  *
  * Discovery: `git ls-files -o -i --exclude-standard --directory` names the
  * ignored directories of the root. Each one that holds a `.git` is a repo; one
- * that does not is looked into one level (an ignored `repos/` folder).
+ * that does not is looked into one level (an ignored `repos/` folder). Linked
+ * worktrees (a `.git` file, not a folder) are skipped: they only repeat a repo.
  *
  * GATE: process.env.CDB_FILES_QUICK_OPEN === "1". Any failure returns the
  * caller's list unchanged, so a broken discovery can never cost the root listing.
  */
 var __CDB_NRI_SKIP = { "node_modules": 1, ".git": 1, ".venv": 1, "venv": 1, "__pycache__": 1, "dist": 1, "build": 1, "out": 1, "target": 1 };
-var __CDB_NRI_MAX = 50;
+var __CDB_NRI_MAX = 100;
 function __cdbNriOn() {
   try { return typeof process !== "undefined" && !!process.env && process.env.CDB_FILES_QUICK_OPEN === "1"; } catch (e) { return false; }
 }
@@ -51,7 +52,8 @@ async function __cdbNriExpand(cwd, repos, git) {
     var have = {};
     repos.forEach(function (r) { if (r && typeof r.prefix === "string") have[r.prefix] = 1; });
     var extra = [];
-    var isRepo = function (rel) { return fs.existsSync(path.join(cwd, rel, ".git")); };
+    // A clone has a .git folder; a linked worktree has a .git FILE and only repeats a repo already listed.
+    var isRepo = function (rel) { try { return fs.statSync(path.join(cwd, rel, ".git")).isDirectory(); } catch (e) { return false; } };
     var add = function (rel) { if (!have[rel] && extra.length < __CDB_NRI_MAX) { have[rel] = 1; extra.push({ prefix: rel, dir: path.join(cwd, rel) }); } };
     var dirs = await __cdbNriIgnoredDirs(cwd, git);
     for (var i = 0; i < dirs.length && extra.length < __CDB_NRI_MAX; i++) {
