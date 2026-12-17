@@ -42,7 +42,7 @@ index f83323e..09cf270 100644
  clean:
  	@rm -rf $(BINS) .nimcache
 diff --git a/scripts/apply_patches.py b/scripts/apply_patches.py
-index 850694a..83b642a 100644
+index 78f307f..f10d57b 100644
 --- a/scripts/apply_patches.py
 +++ b/scripts/apply_patches.py
 @@ -11,7 +11,11 @@ target location.
@@ -60,7 +60,7 @@ index 850694a..83b642a 100644
  path that build-patched-tarball.sh uses as "$WORK_DIR/app".
 @@ -35,6 +39,40 @@ PATCH_SUBDIRS = ("linux", "core", "community")
  # remove a patch.
- EXPECTED_PATCH_COUNT = 80
+ EXPECTED_PATCH_COUNT = 79
  
 +# The Windows build (--windows). patches/windows/ holds the Windows-only
 +# patches; they are applied AFTER the shared ones (on a shared target, their
@@ -173,7 +173,7 @@ index 850694a..83b642a 100644
      nim_jobs_by_target = {}  # real_target -> list[(patch_file, nim_binary)]
  
 diff --git a/scripts/run-feature-tests.sh b/scripts/run-feature-tests.sh
-index 9239a30..39a55b7 100644
+index 52434b5..030e447 100644
 --- a/scripts/run-feature-tests.sh
 +++ b/scripts/run-feature-tests.sh
 @@ -1,5 +1,5 @@
@@ -191,7 +191,7 @@ index 9239a30..39a55b7 100644
  
  set -uo pipefail
  
-@@ -34,17 +35,25 @@ EXPECTED_TEST_HARNESSES=107
+@@ -34,17 +35,25 @@ EXPECTED_TEST_HARNESSES=106
  CATEGORIES=(community core linux)
  
  usage() {
