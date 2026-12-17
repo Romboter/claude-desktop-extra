@@ -3,6 +3,7 @@
 # Needs WSL (Ubuntu) and the Windows Sandbox feature (Windows 11 Pro; enable
 # once from an elevated prompt: Enable-WindowsOptionalFeature -Online
 # -FeatureName Containers-DisposableClientVM, then reboot). x64 only.
+# For quick iteration on a patch use dev-loop.sh (about 50 s); run this before pushing.
 param([switch]$SkipTests, [switch]$SkipBuild, [switch]$BuildOnly)
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path "$PSScriptRoot\..\..").Path

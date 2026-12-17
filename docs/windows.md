@@ -127,6 +127,25 @@ It builds from `git archive HEAD` (LF endings, a plain repo with your `origin`),
 
 Limits: x64 only (no arm64), and the startup-line list in `scripts/windows/smoke-test.ps1` is a copy of the one in `build-windows.yml`; keep them in step. The feature harnesses have not been confirmed to run locally.
 
+## Fast dev loop
+
+`scripts/windows/dev-loop.sh` is for iterating on a patch or a `js/` module. It rebuilds the patched app in about 50 seconds (about 170 seconds the first time) instead of the 4 minutes `local-test.ps1` needs, and installs it for you to start.
+
+```bash
+scripts/windows/dev-loop.sh          # from WSL; from Git Bash run `export MSYS_NO_PATHCONV=1` first and use `wsl bash scripts/windows/dev-loop.sh`
+scripts/windows/dev-loop.sh --ion    # also re-patch the inference setup window
+```
+
+Run `local-build.sh` once first: it installs the tools and fills the package cache the loop reuses. The loop then:
+
+- reads your working tree, so there is nothing to commit (new files count unless git ignores them);
+- keeps the unpacked official app (one per Anthropic version, newest cached package), the compiled Nim patches (only changed ones recompile) and the installed copy;
+- swaps the new `app.asar` into `%LOCALAPPDATA%\claude-desktop-extra-dev\app` and rewrites the exe's integrity record in place.
+
+It prints the command that starts the result: `...\app\claude.exe --profile=dev`. The `dev` profile keeps its data in `%APPDATA%\Claude-dev`, apart from your real one. Quit that instance before the next run; a running exe cannot be rewritten. `CDE_NUPKG=<file>` pins a package version and `CDE_DEV_DIR=<WSL path>` moves the install folder.
+
+It skips the absorption probe, the feature harnesses, the zip and the installer, so a green loop does not prove the CI build is green. Run `local-test.ps1` before you push. A branch behind master fails at "apply patches" when Anthropic has shipped a newer version; merge master first.
+
 ## Staying in sync with upstream
 
 This fork follows [patrickjaja/claude-desktop-extra](https://github.com/patrickjaja/claude-desktop-extra), which ships the Linux packages.
