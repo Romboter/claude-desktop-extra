@@ -27,6 +27,7 @@ Check before committing: `git diff --diff-filter=M upstream/master...HEAD --stat
 | `scripts/windows/build-windows.sh` | Download + verify the official Windows `.nupkg`, run the absorption probe on the Windows set, patch, repack, rewrite the asar integrity records in `claude.exe`, zip |
 | `scripts/windows/prepare-sources.sh`, `scripts/windows/regen-overlay.sh`, `scripts/windows/overlay/*.patch` | The fork's edits to upstream files, applied at build time |
 | `scripts/windows/patch-check.py` | Quick "do the patches still fit?" loop: pulls Anthropic's Windows `.nupkg` (SHA1-checked), a `.deb`, or an extracted folder, builds the overlaid sources, applies the patch set and names the failures. Runs on Windows, Linux and macOS; packages nothing |
+| `scripts/windows/dev-loop.sh` | ~50 s rebuild of the patched app from the working tree into a dev install (`claude.exe --profile=dev`); skips the probe, tests and zip. Details in docs/windows.md |
 | `scripts/windows/asar_integrity.py` | asar header hash, fuses, the exe integrity record (Windows enforces it; Linux does not) |
 | `patches/windows/add_windows_profiles.nim`, `js/windows_profiles_main.js` | `--profile=NAME` and sign-in callback routing, injected into `index.pre.js` |
 | `patches/windows/add_windows_update_notice.nim`, `js/windows_update_notice_main.js` | In-app updater: finds a newer `windows-v` release, downloads and verifies it, stages it in `v\<build>` and switches by repointing the `app` junction (Help > Check for Updates too); appended to `index.pre.js` |
@@ -50,6 +51,8 @@ node /tmp/src/scripts/tests/windows/test-windows-update-notice.mjs
 node /tmp/src/scripts/tests/core/test-extra-settings-dom.mjs   # needs Chromium
 scripts/windows/build-windows.sh --out dist                   # Node 24+, Nim + regex, asar
 ```
+
+While iterating use `scripts/windows/dev-loop.sh` (about 50 s, no commit needed), then run the checks above and `local-test.ps1` before pushing.
 
 The real proof is the **Build Windows** smoke-test job: for x64 and for arm64 it installs the zip on a Windows runner of that architecture, boots `claude.exe --profile=ci` and waits for one startup line per shipped feature in `claude-patches.log`. A feature added to the Windows build gets its line added there, its row added to `WINDOWS_ROWS` in the overlay, and its module to `test-windows-feature-gates.mjs`.
 
