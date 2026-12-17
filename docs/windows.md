@@ -71,6 +71,18 @@ Identical to Linux ([custom-models.md](custom-models.md)), with the Windows path
 
 The model routing loads a preload into the Claude Code CLI through `BUN_OPTIONS`, which cannot carry a space. When the user folder has one (`C:\Users\John Smith`), the preload is passed through the profile folder's 8.3 short name (`C:\Users\JOHNSM~1\...`). On a drive with short names turned off, sessions are not routed and `claude-patches.log` says so; setting `CLAUDE_USER_DATA_DIR` to a folder without spaces is the workaround.
 
+## Nested repos in Files and quick open
+
+With **Files quick open** on (Settings → Extra → Community), a session whose folder is a git repo also finds files in clones that sit inside it but are ignored by it. A workspace like `C:\claude`, whose `.gitignore` hides `repos/*`, otherwise lists nothing from `repos/` in `Ctrl+P` or the `@` picker. Each nested clone is listed with its own `git ls-files`, so the results show paths like `repos/aedilebot/docs/runbooks`.
+
+It looks at the ignored folders of the session's root and one level into each. It leaves out:
+
+- linked worktrees (their `.git` is a file): they only repeat a repo that is already listed;
+- `node_modules`, `dist`, `build`, `out`, `target`, `venv`, `.venv`, `__pycache__`;
+- folders named `scratch` (the default of `CDB_NESTED_REPO_SKIP`), so throwaway copies of a repo do not outrank the real clone, which has a longer path.
+
+`CDB_NESTED_REPO_SKIP` in the environment sets the folder names to leave out, comma separated, in place of `scratch`; set it empty to leave out nothing. It adds at most 100 nested repos, and a failure in the lookup returns the normal list. The quick-open popup shows 15 results.
+
 ## Settings files
 
 The extras keep their settings in the profile folder (`%APPDATA%\Claude`, or `%APPDATA%\Claude-<name>`):
