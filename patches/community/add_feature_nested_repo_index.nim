@@ -31,11 +31,12 @@ proc hasCallSite(s: string): bool =
   s.contains(callRe)
 
 # async stageGitListing(<cwd>,<repos>,<token>,<git>[,<more>...][,<newFiles>=[]]){let <a>=await <list>(<repos2>,<git2>[,<more>...])
-# (v7.37095.0 added `objectScratchDir` after gitPath and passes it on to the listing call)
+# (v7.37095.0 added `objectScratchDir` after gitPath and passes it on to the listing call;
+# v19.39161.1 added `reusesUnchanged=!1,lister=null`, so a default may be `null`)
 # Groups: 0 = everything up to and including "{", 1 = cwd, 2 = repos, 3 = git,
 # 4 = repos2, 5 = git2
 let anchor =
-  re2"(async stageGitListing\(([\w$]+),([\w$]+),[\w$]+,([\w$]+)(?:,[\w$]+(?:=(?:\[\]|!0|!1))?)*\)\{)let [\w$]+=await [\w$]+\(([\w$]+),([\w$]+)(?:,[\w$]+)*\)"
+  re2"(async stageGitListing\(([\w$]+),([\w$]+),[\w$]+,([\w$]+)(?:,[\w$]+(?:=(?:\[\]|!0|!1|null))?)*\)\{)let [\w$]+=await [\w$]+\(([\w$]+),([\w$]+)(?:,[\w$]+)*\)"
 
 proc apply*(input: string): string =
   result = input
