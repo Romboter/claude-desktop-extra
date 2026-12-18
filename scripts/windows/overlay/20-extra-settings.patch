@@ -31,9 +31,18 @@ index e04e1b6..61b90d2 100644
      // the session id only; main validates it and writes upstream's own
      // per-session "Auto-archive on merge or close" = false.
 diff --git a/js/extra_settings_main.js b/js/extra_settings_main.js
-index 503b122..81896b1 100644
+index 503b122..124cc44 100644
 --- a/js/extra_settings_main.js
 +++ b/js/extra_settings_main.js
+@@ -379,7 +379,7 @@
+     try { return { entries: __cdbEx_normalizeAuthors(raw === undefined ? [] : raw), locked: locked }; }
+     catch (e) { return { entries: [], locked: locked, warning: "Invalid " + __cdbEx_AUTOFIX_KEY + ": " + e.message }; }
+   }
+-  if (process.platform === "linux") {
++  if (process.platform === "linux" || process.platform === "win32") {
+     globalThis.__cdbAutoFixAuthorAllowed = function (login, host) {
+       try {
+         if (typeof login !== "string" || typeof host !== "string") return false;
 @@ -452,7 +452,7 @@
          { append: sp.append ? sp.append + "\n\n" + text : text, snapshot: false });
      }
@@ -43,6 +52,15 @@ index 503b122..81896b1 100644
      globalThis.__cdbCodeSessionInstructions = function (opts) {
        try {
          if (!opts || typeof opts !== "object") return;
+@@ -509,7 +509,7 @@
+     if (typeof jsonc === "boolean") return { value: jsonc, locked: true };
+     return { value: __cdbEx_readFileKey(p.json, __cdbEx_AFMR_KEY) === true, locked: false };
+   }
+-  if (process.platform === "linux") {
++  if (process.platform === "linux" || process.platform === "win32") {
+     globalThis.__cdbAutoFixMergeReadyEnabled = function () {
+       try { return __cdbEx_afmrPref().value === true; } catch (e) { return false; }
+     };
 @@ -556,10 +556,38 @@
      var value = __cdbEx_readFileKey(p.json, __cdbEx_AAG_KEY);
      return { value: __cdbEx_aagValid(value) ? value : 0, locked: false, warning: warning };
@@ -169,18 +187,20 @@ index 503b122..81896b1 100644
      // "Keep this session" in the 1P Code page: upstream's per-session
      // "Auto-archive on merge or close" = false, through the engine's own
      // session manager (js/auto_archive_grace.js defines the hook once the
-@@ -5133,22 +5226,14 @@
+@@ -5131,24 +5224,12 @@
+         __cdbEx_handlers[ch] = function () { return { ok: false, error: "the Computer Use glow switch is Linux only" }; };
+       } else if (ch.indexOf("cdb-cu-ax:") === 0) {
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "Computer Use app controls are Linux only" }; };
-       } else if (ch.indexOf("cdb-autofix-author:") === 0) {
-         __cdbEx_handlers[ch] = function () { return { ok: false, error: "the Auto-fix author option is Linux only" }; };
+-      } else if (ch.indexOf("cdb-autofix-author:") === 0) {
+-        __cdbEx_handlers[ch] = function () { return { ok: false, error: "the Auto-fix author option is Linux only" }; };
 -      } else if (ch.indexOf("cdb-code-instructions:") === 0) {
 -        __cdbEx_handlers[ch] = function () { return { ok: false, error: "Code session instructions are Linux only" }; };
        } else if (ch.indexOf("cdb-tray:") === 0) {
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "the tray icon switch is Linux only" }; };
 -      } else if (ch.indexOf("cdb-archive-grace:") === 0) {
 -        __cdbEx_handlers[ch] = function () { return { ok: false, error: "the PR archive delay is Linux only" }; };
-       } else if (ch.indexOf("cdb-autofix-merge-ready:") === 0) {
-         __cdbEx_handlers[ch] = function () { return { ok: false, error: "the Auto-fix ready-to-merge wake is Linux only" }; };
+-      } else if (ch.indexOf("cdb-autofix-merge-ready:") === 0) {
+-        __cdbEx_handlers[ch] = function () { return { ok: false, error: "the Auto-fix ready-to-merge wake is Linux only" }; };
        } else if (ch.indexOf("cdb-session-start:") === 0) {
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "the session-start dialog is Linux only" }; };
        } else if (ch.indexOf("cdb-chat-composer:") === 0 || ch.indexOf("cdb-reply-field:") === 0) {

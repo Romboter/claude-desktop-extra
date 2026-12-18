@@ -1,0 +1,152 @@
+diff --git a/patches/community/add_feature_autofix_merge_ready.nim b/patches/community/add_feature_autofix_merge_ready.nim
+index bc4c196..eb57a0a 100644
+--- a/patches/community/add_feature_autofix_merge_ready.nim
++++ b/patches/community/add_feature_autofix_merge_ready.nim
+@@ -34,7 +34,7 @@ const helper = staticRead("../../js/autofix_merge_ready.js")
+ 
+ const
+   gate =
+-    "if(process.platform===\"linux\"&&globalThis.__cdbAutoFixMergeReadyEnabled?.()===true)"
++    "if((process.platform===\"linux\"||process.platform===\"win32\")&&globalThis.__cdbAutoFixMergeReadyEnabled?.()===true)"
+   diag = "globalThis.__cdbDiag?.(\"[merge-ready] \"+String(__cdbAfmrE))"
+ 
+ proc wrapperFor(a, b: string): string =
+@@ -62,14 +62,14 @@ let emitOriginalRe = re2(
+ )
+ let emitInstalledRe = re2(
+   emitPrefix &
+-    "\\(process\\.platform===\"linux\"&&Array\\.isArray\\(([\\w$]+)\\.promptUuids\\)"
++    "\\(\\(process\\.platform===\"linux\"\\|\\|process\\.platform===\"win32\"\\)&&Array\\.isArray\\(([\\w$]+)\\.promptUuids\\)"
+ )
+ let emitLoopRe =
+   re2"""for\(const __cdbBatchReceiptId of __cdbBatchReceiptIds\)this\.deps\.emit\("turnCompleted",([\w$]+),__cdbBatchReceiptId\)"""
+ 
+ proc receiptsFor(session, cycle, id: string): string =
+   let emit = "this.deps.emit(\"turnCompleted\"," & id & ","
+-  "(process.platform===\"linux\"&&Array.isArray(" & cycle & ".promptUuids)&&" & cycle &
++  "((process.platform===\"linux\"||process.platform===\"win32\")&&Array.isArray(" & cycle & ".promptUuids)&&" & cycle &
+     ".promptUuids.length>0&&globalThis.__cdbAutoFixMergeReadyEnabled?.()===true?(()=>{const __cdbBatchReceiptIds=new Set([" &
+     cycle & ".userMessageUuid]);for(const __cdbBatchReceiptId of " & cycle &
+     ".promptUuids){if(typeof __cdbBatchReceiptId===\"string\"&&__cdbBatchReceiptId.length>0&&!" &
+@@ -95,7 +95,7 @@ proc batchReceipts(s: string, present: var bool): string =
+       raise newException(ValueError, "batch receipt cycle guards changed; re-audit")
+     let whole = s[m.boundaries]
+     let expected =
+-      whole[0 ..< whole.find("(process.platform")] &
++      whole[0 ..< whole.find("((process.platform")] &
+       receiptsFor(s[m.group(1)], cycle, s[loops[0].group(0)])
+     if s.count(expected) != 1 or s.find(expected) != m.boundaries.a:
+       raise newException(ValueError, "batch receipt injection differs; re-audit")
+diff --git a/patches/community/add_feature_autofix_post_merge.nim b/patches/community/add_feature_autofix_post_merge.nim
+index be5ea9e..5bcad9a 100644
+--- a/patches/community/add_feature_autofix_post_merge.nim
++++ b/patches/community/add_feature_autofix_post_merge.nim
+@@ -20,7 +20,7 @@ import regex
+ const helper = staticRead("../../js/autofix_post_merge.js")
+ const diag = "globalThis.__cdbDiag?.(\"[post-merge] \"+String(__cdbPmError))"
+ const sweep =
+-  "async sweep(){if(this.sweeping)return;await this.__cdbOriginalPostMergeSweep();if(process.platform===\"linux\"&&globalThis.__cdbAutoFixMergeReadyEnabled?.()===true){try{this.__cdbPostMerge??=" &
++  "async sweep(){if(this.sweeping)return;await this.__cdbOriginalPostMergeSweep();if((process.platform===\"linux\"||process.platform===\"win32\")&&globalThis.__cdbAutoFixMergeReadyEnabled?.()===true){try{this.__cdbPostMerge??=" &
+   helper & "(this);await this.__cdbPostMerge.sweep()}catch(__cdbPmError){" & diag &
+   "}}}async __cdbOriginalPostMergeSweep(){"
+ 
+diff --git a/scripts/tests/community/test-autofix-author.mjs b/scripts/tests/community/test-autofix-author.mjs
+index ef44754..6cb994f 100644
+--- a/scripts/tests/community/test-autofix-author.mjs
++++ b/scripts/tests/community/test-autofix-author.mjs
+@@ -109,8 +109,9 @@ try {
+   assert.equal((await handlers["cdb-autofix-author:set"](hostile, [pair])).ok, false);
+   assert.equal((await handlers["cdb-autofix-author:set"]({ ...sender, senderFrame: { parent: {} } }, [pair])).ok, false);
+   const win = loadSettings(dir, "win32");
+-  assert.equal(win.ctx.__cdbAutoFixAuthorAllowed, undefined);
+-  assert.equal((await win.handlers["cdb-autofix-author:set"](sender, [pair])).ok, false);
++  assert.equal(typeof win.ctx.__cdbAutoFixAuthorAllowed, "function", "win32 (Windows build) defines the predicate");
++  const mac = loadSettings(dir, "darwin");
++  assert.equal(mac.ctx.__cdbAutoFixAuthorAllowed, undefined, "darwin does not");
+   console.log("PASS settings: exact host/login allowlist, defaults, persistence, legacy bypass ignored, validation, JSONC lock, sender guards");
+ 
+   // Ownership/discovery sites: extract each patched expression from the patched
+diff --git a/scripts/tests/community/test-autofix-batch-receipts.mjs b/scripts/tests/community/test-autofix-batch-receipts.mjs
+index 65a09fd..8fd309c 100644
+--- a/scripts/tests/community/test-autofix-batch-receipts.mjs
++++ b/scripts/tests/community/test-autofix-batch-receipts.mjs
+@@ -40,7 +40,7 @@ try {
+     const enabled = 'enabled' in options ? options.enabled : true; // an explicit undefined stays undefined
+     const events = [], query = {}, session = { query, pendingEchoUuids: new Map(pending.map(id => [id, 1])), nextCycleUuid: next,
+       messageBuffer: buffered.map(id => ({ type: 'user', uuid: id, isWithdrawn: withdrawn.includes(id) })) };
+-    const Type = platform === 'linux' && enabled === true ? E : load(result.text, platform, enabled);
++    const Type = (platform === 'linux' || platform === 'win32') && enabled === true ? E : load(result.text, platform, enabled);
+     new Type({ emit: (...args) => events.push(args) }).finish(main, session, { queryObj: current ? query : {} }, cycleMissing ? undefined : { userMessageUuid: primary, ...(aliasesMissing ? {} : { promptUuids: ids }), adoptedByStartedCommand: adopted }, { health }, 'owner');
+     return events.map(([, , id]) => id);
+   }
+@@ -62,7 +62,7 @@ try {
+   test('malformed promptUuids is ignored', () => assert.deepEqual(run({ ids: 'not-an-array', buffered: [] }), ['first']));
+   test('empty and non-string aliases are ignored', () => assert.deepEqual(run({ ids: ['', null, 7, 'post'], buffered: ['post'] }), ['first', 'post']));
+   for (const [name, options] of Object.entries({ unhealthy: { health: 'unhealthy' }, subagent: { main: false }, stale: { current: false }, adopted: { adopted: true }, missingCycle: { cycleMissing: true } })) test(`${name} never emits completion`, () => assert.deepEqual(run(options), []));
+-  for (const platform of ['darwin', 'win32']) test(`${platform} retains exactly upstream behavior`, () => assert.deepEqual(run({ platform }), ['first']));
++  for (const platform of ['darwin']) test(`${platform} retains exactly upstream behavior`, () => assert.deepEqual(run({ platform }), ['first']));
+   for (const enabled of [false, undefined, ABSENT, 'yes', 1]) test(`switch ${String(enabled)} keeps the plain single emit`, () => {
+     assert.deepEqual(run({ enabled }), ['first']);
+     assert.deepEqual(run({ enabled, ids: ['human', 'ready', 'post'] }), ['first']);
+@@ -105,7 +105,7 @@ try {
+     const staged = chosen.map(p => marker(p.name) + p.text).join('');
+     const once = patch(staged); assert.equal(once.status, 0, once.stderr);
+     assert.equal(once.text.split('__cdbBatchReceiptIds=new Set(').length - 1, 1, 'exactly one batch receipt rewrite');
+-    assert.match(once.text, /\.health===["`]healthy["`]&&\(process\.platform==="linux"&&Array\.isArray\(([\w$]+)\.promptUuids\)&&\1\.promptUuids\.length>0&&globalThis\.__cdbAutoFixMergeReadyEnabled\?\.\(\)===true\?/);
++    assert.match(once.text, /\.health===["`]healthy["`]&&\(\(process\.platform==="linux"\|\|process\.platform==="win32"\)&&Array\.isArray\(([\w$]+)\.promptUuids\)&&\1\.promptUuids\.length>0&&globalThis\.__cdbAutoFixMergeReadyEnabled\?\.\(\)===true\?/);
+     assert.doesNotMatch(once.text, /\.health===["`]healthy["`]&&this\.deps\.emit\(["`]turnCompleted["`]/, 'no unpatched healthy emitter left');
+     const pieces = once.text.split(/\n\/\*__CDB_SPLIT__([^*\n]+?)__\*\/\n/).slice(1);
+     assert.equal(pieces.length, chosen.length * 2, 'chunk boundary markers intact');
+diff --git a/scripts/tests/community/test-autofix-merge-ready.mjs b/scripts/tests/community/test-autofix-merge-ready.mjs
+index ae4756c..eb6f75e 100644
+--- a/scripts/tests/community/test-autofix-merge-ready.mjs
++++ b/scripts/tests/community/test-autofix-merge-ready.mjs
+@@ -255,7 +255,7 @@ await test("compiled patch: gated, contained, idempotent wrapper over the real m
+     writeFileSync(target, fixture);
+     let result = spawnSync(binary, [target], { encoding: "utf8" }); assert.equal(result.status, 0, result.stderr);
+     const patched = readFileSync(target, "utf8");
+-    assert.match(patched, /async checkSession\(\$s,p\$\)\{let __cdbAfmrR=await this\.__cdbOriginalCheckSession\(\$s,p\$\);if\(process\.platform==="linux"&&globalThis\.__cdbAutoFixMergeReadyEnabled\?\.\(\)===true\)\{try\{this\.__cdbMergeReady\?\?=/);
++    assert.match(patched, /async checkSession\(\$s,p\$\)\{let __cdbAfmrR=await this\.__cdbOriginalCheckSession\(\$s,p\$\);if\(\(process\.platform==="linux"\|\|process\.platform==="win32"\)&&globalThis\.__cdbAutoFixMergeReadyEnabled\?\.\(\)===true\)\{try\{this\.__cdbMergeReady\?\?=/);
+     assert.match(patched, /handleTurnCompleted\(\$s,m\$\)\{try\{this\.__cdbMergeReady\?\.completed\(\$s,m\$\)\}catch\(__cdbAfmrE\)\{globalThis\.__cdbDiag\?\.\("\[merge-ready\] "\+String\(__cdbAfmrE\)\)\}try\{/);
+     assert.match(patched, /handleSendsDroppedUnsent\(\$s,m\$,r\$\)\{try\{this\.__cdbMergeReady\?\.dropped\(\$s,m\$,r\$\)\}catch\(__cdbAfmrE\)\{/);
+     result = spawnSync(binary, [target], { encoding: "utf8" }); assert.equal(result.status, 0, result.stderr); assert.equal(readFileSync(target, "utf8"), patched);
+@@ -277,7 +277,7 @@ await test("compiled patch: gated, contained, idempotent wrapper over the real m
+     assert.equal(engine.completedOriginal, true); assert.equal(engine.droppedOriginal, "cancelled");
+ 
+     // Switch off, absent or not exactly true, or not Linux: no helper, no read.
+-    for (const [platform, enabled] of [["linux", false], ["linux", undefined], ["linux", "yes"], ["win32", true]]) {
++    for (const [platform, enabled] of [["linux", false], ["linux", undefined], ["linux", "yes"], ["darwin", true]]) {
+       const E = load(platform, enabled); const e = new E(); let helperCalls = 0;
+       e.__cdbMergeReady = { check: async () => { helperCalls++; } };
+       assert.equal(await e.checkSession(session, pr), "orig"); assert.equal(e.original, 1); assert.equal(helperCalls, 0, `${platform}/${enabled}`);
+@@ -369,10 +369,11 @@ await test("settings: autoFixMergeReady predicate, channels, lock and win32 refu
+     assert.equal(globalThis.__cdbAutoFixMergeReadyEnabled(), false, ".jsonc false beats .json true");
+   });
+   await run("win32", async ({ call }) => {
+-    assert.equal(globalThis.__cdbAutoFixMergeReadyEnabled, undefined, "no predicate off Linux");
+-    for (const ch of ["cdb-autofix-merge-ready:read", "cdb-autofix-merge-ready:set"]) {
+-      const r = await call(ch, true); assert.equal(r.ok, false); assert.match(r.error, /Linux only/);
+-    }
++    assert.equal(typeof globalThis.__cdbAutoFixMergeReadyEnabled, "function", "the Windows build defines the predicate");
++    const r = await call("cdb-autofix-merge-ready:read"); assert.equal(r.ok, true);
++  });
++  await run("darwin", async ({ call }) => {
++    assert.equal(globalThis.__cdbAutoFixMergeReadyEnabled, undefined, "no predicate off Linux and Windows");
+   });
+ });
+ await test("settings: bridge methods and the Community page row", async () => {
+diff --git a/scripts/tests/community/test-autofix-post-merge.mjs b/scripts/tests/community/test-autofix-post-merge.mjs
+index 866d94a..7f4b477 100644
+--- a/scripts/tests/community/test-autofix-post-merge.mjs
++++ b/scripts/tests/community/test-autofix-post-merge.mjs
+@@ -222,8 +222,8 @@ try {
+     assert.equal(spawnSync(binary, [file]).status, 0); const patched = fs.readFileSync(file, 'utf8');
+     assert.equal(spawnSync(binary, [file]).status, 0); assert.equal(fs.readFileSync(file, 'utf8'), patched);
+     assert.equal(spawnSync(process.execPath, ['--check', file]).status, 0);
+-    assert.match(patched, /await this\.__cdbOriginalPostMergeSweep\(\);if\(process\.platform==="linux"&&globalThis\.__cdbAutoFixMergeReadyEnabled\?\.\(\)===true\)\{try\{this\.__cdbPostMerge\?\?=/);
+-    const E = vm.runInNewContext(`${patched};Engine`, { process: { platform: 'win32' }, globalThis: { __cdbAutoFixMergeReadyEnabled: () => true } }); const engine = new E(); await engine.sweep(); assert.equal(engine.original, true); assert.equal(engine.__cdbPostMerge, undefined);
++    assert.match(patched, /await this\.__cdbOriginalPostMergeSweep\(\);if\(\(process\.platform==="linux"\|\|process\.platform==="win32"\)&&globalThis\.__cdbAutoFixMergeReadyEnabled\?\.\(\)===true\)\{try\{this\.__cdbPostMerge\?\?=/);
++    const E = vm.runInNewContext(`${patched};Engine`, { process: { platform: 'darwin' }, globalThis: { __cdbAutoFixMergeReadyEnabled: () => true } }); const engine = new E(); await engine.sweep(); assert.equal(engine.original, true); assert.equal(engine.__cdbPostMerge, undefined);
+     // Linux: the shared switch decides; off = no helper, no account/storage or GitHub access.
+     for (const [enabled, expectWork] of [[undefined, false], [false, false], ['yes', false], [true, true]]) {
+       const touched = [], g = {}; if (enabled !== undefined) g.__cdbAutoFixMergeReadyEnabled = () => enabled;
