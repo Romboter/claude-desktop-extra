@@ -1,0 +1,30 @@
+diff --git a/scripts/tests/community/test-code-session-instructions.mjs b/scripts/tests/community/test-code-session-instructions.mjs
+index 443c658..ac45bc5 100644
+--- a/scripts/tests/community/test-code-session-instructions.mjs
++++ b/scripts/tests/community/test-code-session-instructions.mjs
+@@ -6,7 +6,7 @@
+ // tmp/app.asar.contents is available the patch also runs on the pristine
+ // release and the patched site is executed with its real neighbours stubbed.
+ import assert from "node:assert/strict";
+-import { readFileSync, writeFileSync, mkdtempSync, rmSync, readdirSync, existsSync } from "node:fs";
++import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, readdirSync, existsSync } from "node:fs";
+ import { join, resolve, dirname } from "node:path";
+ import { tmpdir } from "node:os";
+ import { fileURLToPath } from "node:url";
+@@ -178,11 +178,12 @@ try {
+   const guarded = await handlers["cdb-code-instructions:set"](evil, "x");
+   assert.notEqual(guarded && guarded.ok, true, "untrusted sender refused");
+ 
+-  // win32 (downstream Windows build): no global, handlers refuse.
++  // win32 (Windows build): the global and the handlers work like on Linux; darwin has neither.
++  mkdirSync(join(dir, "win"));
+   const win = loadSettings(join(dir, "win"), "win32");
+-  assert.equal(win.ctx.__cdbCodeSessionInstructions, undefined);
+-  assert.match((await win.handlers["cdb-code-instructions:read"](sender)).error, /Linux only/);
+-  assert.match((await win.handlers["cdb-code-instructions:set"](sender, "x")).error, /Linux only/);
++  assert.equal(typeof win.ctx.__cdbCodeSessionInstructions, "function");
++  assert.equal((await win.handlers["cdb-code-instructions:read"](sender)).ok, true);
++  assert.equal((await win.handlers["cdb-code-instructions:set"](sender, "x")).ok, true);
+   console.log("PASS fixture: call after systemPrompt, before organization instructions; settings, validation, JSONC lock, profiles, win32");
+ 
+   // --- the pristine release ---------------------------------------------------
