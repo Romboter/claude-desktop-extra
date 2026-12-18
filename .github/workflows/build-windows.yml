@@ -238,7 +238,8 @@ jobs:
             '[win-update] armed',
             '[usage-status] installed (main)',
             '[files-activity] installed (main)',
-            '[github-alerts] installed (main)'
+            '[github-alerts] installed (main)',
+            '[sidebar-sessions] installed (main)'
           )
           do {
             Start-Sleep -Seconds 5

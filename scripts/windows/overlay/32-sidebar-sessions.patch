@@ -1,0 +1,41 @@
+diff --git a/js/sidebar_sessions_main.js b/js/sidebar_sessions_main.js
+index d6da719..6556cd0 100644
+--- a/js/sidebar_sessions_main.js
++++ b/js/sidebar_sessions_main.js
+@@ -16,7 +16,7 @@
+  */
+ ;/*__CDB_SIDEBAR_SESSIONS__*/(function () {
+   "use strict";
+-  if (typeof process === "undefined" || process.platform !== "linux") return;
++  if (typeof process === "undefined" || (process.platform !== "linux" && process.platform !== "win32")) return;
+   if (globalThis.__cdbSidebarSessionsMain) return;
+   globalThis.__cdbSidebarSessionsMain = true;
+ 
+diff --git a/scripts/tests/community/test-sidebar-sessions.mjs b/scripts/tests/community/test-sidebar-sessions.mjs
+index 70129ef..484db22 100644
+--- a/scripts/tests/community/test-sidebar-sessions.mjs
++++ b/scripts/tests/community/test-sidebar-sessions.mjs
+@@ -86,6 +86,12 @@ function load(dir, opts = {}) {
+ }
+ const wait = () => new Promise((r) => setTimeout(r, 0));
+ 
++console.log("\n0. Platforms: linux and win32 install, anything else does nothing");
++for (const [platform, installs] of [["linux", true], ["win32", true], ["darwin", false]]) {
++  const t = load(mkdtempSync(join(tmpdir(), "cdb-ss-")), { platform });
++  ok(!!t.appHandlers["web-contents-created"] === installs, platform + (installs ? " installs" : " does not install") + " the page hook");
++}
++
+ console.log("\nA. Main module: off by default, routing, .jsonc precedence, teardown");
+ {
+   const dir = mkdtempSync(join(tmpdir(), "cdb-sbs-"));
+@@ -120,8 +126,8 @@ console.log("\nA. Main module: off by default, routing, .jsonc precedence, teard
+   ok(t.diags.includes("[sidebar-sessions] refresh: sidebarSessions=false"), "refresh logs the switch state");
+   rmSync(dir, { recursive: true });
+ 
+-  const w = load(mkdtempSync(join(tmpdir(), "cdb-sbs-")), { platform: "win32" });
+-  ok(!w.appHandlers["web-contents-created"], "win32: the module installs nothing");
++  const w = load(mkdtempSync(join(tmpdir(), "cdb-sbs-")), { platform: "darwin" });
++  ok(!w.appHandlers["web-contents-created"], "darwin: the module installs nothing");
+ }
+ 
+ console.log("\nB. Extra settings wiring");

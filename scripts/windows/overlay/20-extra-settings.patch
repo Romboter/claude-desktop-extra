@@ -31,7 +31,7 @@ index e04e1b6..61b90d2 100644
      // the session id only; main validates it and writes upstream's own
      // per-session "Auto-archive on merge or close" = false.
 diff --git a/js/extra_settings_main.js b/js/extra_settings_main.js
-index 503b122..a227043 100644
+index 503b122..4e2c090 100644
 --- a/js/extra_settings_main.js
 +++ b/js/extra_settings_main.js
 @@ -556,10 +556,38 @@
@@ -160,7 +160,7 @@ index 503b122..a227043 100644
      // "Keep this session" in the 1P Code page: upstream's per-session
      // "Auto-archive on merge or close" = false, through the engine's own
      // session manager (js/auto_archive_grace.js defines the hook once the
-@@ -5137,16 +5230,12 @@
+@@ -5137,18 +5230,12 @@
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "Code session instructions are Linux only" }; };
        } else if (ch.indexOf("cdb-tray:") === 0) {
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "the tray icon switch is Linux only" }; };
@@ -174,9 +174,11 @@ index 503b122..a227043 100644
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "message input appearance is Linux only" }; };
 -      } else if (ch.indexOf("cdb-github-alerts:") === 0 || ch.indexOf("cdb-alert-icons:") === 0) {
 -        __cdbEx_handlers[ch] = function () { return { ok: false, error: "GitHub alert callouts are Linux only" }; };
-       } else if (ch.indexOf("cdb-sidebar-sessions:") === 0) {
-         __cdbEx_handlers[ch] = function () { return { ok: false, error: "the Sessions sidebar row is Linux only" }; };
+-      } else if (ch.indexOf("cdb-sidebar-sessions:") === 0) {
+-        __cdbEx_handlers[ch] = function () { return { ok: false, error: "the Sessions sidebar row is Linux only" }; };
        } else if (ch.indexOf("cdb-system-info:") === 0) {
+         __cdbEx_handlers[ch] = function () { return { ok: false, error: "System info in the side panel is Linux only" }; };
+       }
 diff --git a/js/extra_settings_page.js b/js/extra_settings_page.js
 index 14f9bb9..e0c9bad 100644
 --- a/js/extra_settings_page.js
@@ -574,10 +576,10 @@ index 466c689..3223ac3 100644
        # Groups: 0 the cache assigned, 1 the cache the IIFE returns, 2 the memo,
        # 3 the getter, 4 the cache the getter returns. 0, 1 and 4 must agree.
 diff --git a/scripts/tests/core/test-cu-status-main.mjs b/scripts/tests/core/test-cu-status-main.mjs
-index 746b387..ff9b827 100644
+index 746b387..5272e32 100644
 --- a/scripts/tests/core/test-cu-status-main.mjs
 +++ b/scripts/tests/core/test-cu-status-main.mjs
-@@ -1701,8 +1701,8 @@ section("Cowork (Linux): win32 refusals");
+@@ -1701,16 +1701,16 @@ section("Cowork (Linux): win32 refusals");
      w.call("cdb-alert-icons:read"),
      w.call("cdb-alert-icons:set", true),
    ]);
@@ -588,6 +590,16 @@ index 746b387..ff9b827 100644
    const sessOuts = await Promise.all([
      w.call("cdb-sidebar-sessions:read"),
      w.call("cdb-sidebar-sessions:set", true),
+     w.call("cdb-sidebar-sessions:pinned-read"),
+     w.call("cdb-sidebar-sessions:pinned-set", false),
+   ]);
+-  ok(sessOuts.every((c) => J(c) === J({ ok: false, error: "the Sessions sidebar row is Linux only" })),
+-     "Sessions sidebar row channels answer Linux only on win32", J(sessOuts));
++  ok(sessOuts.every((c) => !(c && /Linux only/.test(c.error || ""))),
++     "Sessions sidebar row channels are not refused on win32 (the Windows build runs the feature)", J(sessOuts));
+   const sysOuts = await Promise.all([
+     w.call("cdb-system-info:read"),
+     w.call("cdb-system-info:set", true),
 diff --git a/scripts/tests/core/test-extra-settings-dom.mjs b/scripts/tests/core/test-extra-settings-dom.mjs
 index da51417..59a017e 100644
 --- a/scripts/tests/core/test-extra-settings-dom.mjs
