@@ -184,8 +184,12 @@ try {
     // The second argument is query()'s own options parameter (model, fallbackModel).
     const head = first.text.lastIndexOf("{let{isSingleUserTurn:", e.index);
     const sig = /function [\w$]+\(([\w$]+),[\w$]+\)$/.exec(first.text.slice(Math.max(0, head - 40), head));
-    ok(!!sig && sig[1] === e[3] && first.text.slice(head, e.index).split("function ").length === 1 &&
-       new RegExp("\\{systemPrompt:[^{}]*\\}=" + e[3].replace(/\$/g, "\\$") + "\\?\\?\\{\\},").test(first.text.slice(head, e.index)),
+    const esc = (x) => x.replace(/\$/g, "\\$");
+    const region = sig ? first.text.slice(head, e.index) : "";
+    // Either the parameter itself, or (v19.39161.1) its normalised copy `o=Qv(param)`.
+    const direct = !!sig && sig[1] === e[3] && new RegExp("\\{systemPrompt:[^{}]*\\}=" + esc(e[3]) + "\\?\\?\\{\\},").test(region);
+    const aliased = !!sig && new RegExp("\\}=[\\w$]+," + esc(e[3]) + "=[\\w$]+\\(" + esc(sig[1]) + "\\),\\{systemPrompt:[^{}]*\\}=" + esc(e[3]) + "\\?\\?\\{\\},").test(region);
+    ok(!!sig && region.split("function ").length === 1 && (direct || aliased),
        "E: spawnEnv() gets query()'s options parameter (" + e[3] + "), the object model and fallbackModel come from");
   }
   // F: the guard runs first in the Query's setModel, with the Query's transport.
@@ -305,7 +309,7 @@ try {
     const blockEnd = (s, open) => { let depth = 0; for (let i = open; i < s.length; i++) { const c = s[i]; if (c === '"' || c === "'" || c === "`") { i = skipStr(s, i); continue; } if ("([{".includes(c)) depth++; else if (")]}".includes(c)) { depth--; if (depth === 0) return i; } } return -1; };
     const method = (s, head) => { const at = s.indexOf(head); if (at < 0 || s.indexOf(head, at + 1) >= 0) return null; const pe = blockEnd(s, s.indexOf("(", at)); const b = s.indexOf("{", pe); return s.slice(at, blockEnd(s, b) + 1); };
     const LIFECYCLE = ["async applyRemoteControlTransition(", "async gateAndRunRemoteControlTransition(", "async handleRemoteControlCommand(",
-      "async toggleRemoteControl(e,t,n){let r=this.deps.getSession(e)", "async maybeAutoEnableRemoteControl(", "raiseOwedLapseNotice(e){"];
+      "async toggleRemoteControl(", "async maybeAutoEnableRemoteControl(", "raiseOwedLapseNotice(e){"];
     const restartName = (/async function ([\w$]+)\(e,n,r,i\)\{let\{sessionId:a\}=r;if\(r\.query&&/.exec(patchedChunk ? patchedChunk.text : "") || [])[1];
     // Upstream's helpers whose answer steers the path, found by shape in the
     // chunk: role -> the name the code calls (v19.9903.1: t.chn, t.a5, t.U8t,

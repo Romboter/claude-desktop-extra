@@ -366,9 +366,13 @@ let sdkEnvEndStateRe =
 # query(options, internals): `function q(e,t){let{isSingleUserTurn:..}=t,
 # {systemPrompt:..,...p}=e??{},` - the options parameter, read where the copy
 # is made (no other function in between, the copy's options.env destructured
-# from those options).
+# from those options). Since v19.39161.1 the options are normalised first:
+# `..}=t,o=Qv(e),{systemPrompt:..,...p}=o??{},` - then the normalised copy `o`
+# is the options object (same settings / managedSettings / cwd / model fields).
+# Groups: 0 = options param, 1 = internals param, 2 = its destructure source,
+# 3 = normalised alias (optional), 4 = its argument, 5 = the `??{}` source.
 let sdkQueryHeadRe =
-  re2"""function [\w$]+\(([\w$]+),([\w$]+)\)\{let\{isSingleUserTurn:[^{}]*\}=([\w$]+),\{systemPrompt:[^{}]*\}=([\w$]+)\?\?\{\},"""
+  re2"""function [\w$]+\(([\w$]+),([\w$]+)\)\{let\{isSingleUserTurn:[^{}]*\}=([\w$]+),(?:([\w$]+)=[\w$]+\(([\w$]+)\),)?\{systemPrompt:[^{}]*\}=([\w$]+)\?\?\{\},"""
 const QUERY_HEAD_MAX = 20000
 
 type EnvSite = tuple[copy, env, opts, tail: string, a, b: int]
@@ -395,7 +399,10 @@ proc queryOptionsAt(s, env: string, at: int): string =
   let w = s[lo ..< at]
   var found: seq[RegexMatch2]
   for m in w.findAll(sdkQueryHeadRe):
-    if w[m.group(1)] == w[m.group(2)] and w[m.group(0)] == w[m.group(3)]:
+    let alias = w[m.group(3)]
+    if w[m.group(1)] == w[m.group(2)] and
+        (if alias == "": w[m.group(0)] == w[m.group(5)]
+         else: w[m.group(0)] == w[m.group(4)] and alias == w[m.group(5)]):
       found.add m
   if found.len != 1:
     return ""
@@ -404,7 +411,8 @@ proc queryOptionsAt(s, env: string, at: int): string =
     return ""
   if not between.contains(re2("[,{]env:" & identRe(env) & "[,}=]")):
     return ""
-  w[found[0].group(0)]
+  let alias = w[found[0].group(3)]
+  if alias == "": w[found[0].group(0)] else: alias
 
 proc literalEnd(s: string, open: int): int =
   ## The index of the bracket closing the one at `open` (one of ([{), string
