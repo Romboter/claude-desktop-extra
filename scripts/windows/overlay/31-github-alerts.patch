@@ -1,0 +1,50 @@
+diff --git a/js/github_alerts_main.js b/js/github_alerts_main.js
+index acf9341..aba022e 100644
+--- a/js/github_alerts_main.js
++++ b/js/github_alerts_main.js
+@@ -22,7 +22,7 @@
+  */
+ ;/*__CDB_GITHUB_ALERTS__*/(function () {
+   "use strict";
+-  if (typeof process === "undefined" || process.platform !== "linux") return;
++  if (typeof process === "undefined" || (process.platform !== "linux" && process.platform !== "win32")) return;
+   if (globalThis.__cdbGithubAlertsMain) return;
+   globalThis.__cdbGithubAlertsMain = true;
+ 
+diff --git a/scripts/tests/community/test-github-alerts.mjs b/scripts/tests/community/test-github-alerts.mjs
+index b326680..4456693 100644
+--- a/scripts/tests/community/test-github-alerts.mjs
++++ b/scripts/tests/community/test-github-alerts.mjs
+@@ -59,7 +59,7 @@ function load(dir, opts = {}) {
+   };
+   const sandbox = {
+     require: (m) => (m === "electron" ? electron : Module.createRequire(import.meta.url)(m)),
+-    process: { platform: "linux", env: {}, pid: process.pid },
++    process: { platform: opts.platform || "linux", env: {}, pid: process.pid },
+     console, setTimeout, clearTimeout
+   };
+   if (opts.diag) sandbox.__cdbDiag = (line) => diags.push(String(line));
+@@ -124,6 +124,12 @@ const once = (t, url, opts) => {
+ 
+ const wait = () => new Promise((r) => setTimeout(r, 0));
+ 
++console.log("\n0. Platforms: linux and win32 install, anything else does nothing");
++for (const [platform, installs] of [["linux", true], ["win32", true], ["darwin", false]]) {
++  const t = boot(mkdtempSync(join(tmpdir(), "cdb-gha-")), { diag: true, platform });
++  ok(!!t.appHandlers["web-contents-created"] === installs, platform + (installs ? " installs" : " does not install") + " the page hook");
++}
++
+ console.log("\nA. Off by default, and non-chat pages are never touched");
+ {
+   const dir = mkdtempSync(join(tmpdir(), "cdb-gha-"));
+@@ -272,8 +278,8 @@ console.log("\nF. The two rows and their bridge methods are wired");
+     "both rows are listed in FEATURE_GROUPS");
+   ok(/"cdb-github-alerts:read"[\s\S]*?"cdb-alert-icons:set"/.test(main), "all four handlers exist");
+   ok(/githubAlertsRead[\s\S]*?githubAlertIconsSet/.test(bridge), "the bridge exposes both pairs");
+-  ok(/cdb-github-alerts:[\s\S]*?Linux only|GitHub alert callouts are Linux only/.test(main),
+-    "non-Linux answers a refusal that the rows hide on");
++  ok(!/GitHub alert callouts are Linux only/.test(main),
++    "the settings handlers are not refused on Windows (Windows build); only other platforms skip the module");
+ }
+ 
+ let patchBinOk = false;
