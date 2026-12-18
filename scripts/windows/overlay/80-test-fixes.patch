@@ -1,5 +1,5 @@
 diff --git a/scripts/tests/community/test-cu-escape-abort.mjs b/scripts/tests/community/test-cu-escape-abort.mjs
-index c9dd333..51196d0 100644
+index c9dd333..a2bee58 100644
 --- a/scripts/tests/community/test-cu-escape-abort.mjs
 +++ b/scripts/tests/community/test-cu-escape-abort.mjs
 @@ -362,6 +362,10 @@ if (process.argv[2] === "--version") {
@@ -22,3 +22,30 @@ index c9dd333..51196d0 100644
    if (m === "runtime") setTimeout(() => { out({ event: "error", message: "sway IPC socket closed" }); process.exit(1); }, 150);
    let buf = "";
    process.stdin.setEncoding("utf8");
+@@ -557,7 +559,8 @@ if (!escLoaded) {
+ 
+   console.log("\n[c4] disarm escalation: stdin EOF, SIGTERM, SIGKILL; then a cleanup run (grace periods scaled)");
+   {
+-    const r = escRig("ignore", { timers: { 5000: 250, 30000: 600 } });
++    // 5000 also scales the ready timeout: keep it well above a loaded runner's node start-up
++    const r = escRig("ignore", { timers: { 5000: 600, 30000: 1200 } });
+     r.W.arm(() => {});
+     await until(() => r.W.state().running && r.W.state().mechanism);
+     r.W.disarm();
+@@ -571,13 +574,14 @@ if (!escLoaded) {
+ 
+   console.log("\n[c5] app quit: stdin EOF + SIGTERM, never SIGKILL");
+   {
+-    const r = escRig("ignore", { timers: { 5000: 100, 30000: 300 } });
++    // 5000 also scales the ready timeout (a slow start-up past it made the watcher stop and SIGKILL the fake): keep it large
++    const r = escRig("ignore", { timers: { 5000: 1000, 30000: 1500 } });
+     r.W.arm(() => {});
+     await until(() => r.W.state().mechanism);
+     const pid = r.W.state().pid;
+     ok(typeof r.quit["will-quit"] === "function" && r.quit["before-quit"] === undefined, "will-quit handler only (a cancelled quit leaves the watcher armed)");
+     r.quit["will-quit"]();
+-    await sleep(1000);
++    await sleep(3000);
+     let alive = true; try { process.kill(pid, 0); } catch { alive = false; }
+     ok(alive && r.log().includes("SIGTERM") && !r.diag.some((d) => d.includes("SIGKILL")), "SIGTERM sent, no SIGKILL scheduled", r.log().join(" | "));
+     try { process.kill(pid, "SIGKILL"); } catch {}
