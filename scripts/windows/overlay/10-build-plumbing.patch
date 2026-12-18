@@ -52,7 +52,7 @@ index 2e8061c..2378d75 100644
  clean:
  	@rm -rf $(BINS) .nimcache
 diff --git a/scripts/apply_patches.py b/scripts/apply_patches.py
-index 850694a..b1a2073 100644
+index 850694a..75f910f 100644
 --- a/scripts/apply_patches.py
 +++ b/scripts/apply_patches.py
 @@ -11,7 +11,11 @@ target location.
@@ -68,7 +68,7 @@ index 850694a..b1a2073 100644
  
  <app_dir> is the directory that contains app.asar.contents/, i.e. the same
  path that build-patched-tarball.sh uses as "$WORK_DIR/app".
-@@ -33,7 +37,42 @@ PATCH_SUBDIRS = ("linux", "core", "community")
+@@ -33,7 +37,43 @@ PATCH_SUBDIRS = ("linux", "core", "community")
  # forgotten `git mv` changes what gets discovered, the build must fail rather
  # than quietly ship a release with a patch missing. Bump this when you add or
  # remove a patch.
@@ -98,6 +98,7 @@ index 850694a..b1a2073 100644
 +    "add_feature_files_quick_open",
 +    "add_feature_files_quick_open_bridge",
 +    "add_feature_files_quick_open_worker",
++    "add_feature_github_alerts",
 +    "add_feature_jira_tracker",
 +    "add_feature_nested_repo_index",
 +    "add_feature_panel_tabs",
@@ -112,7 +113,7 @@ index 850694a..b1a2073 100644
  
  # Byte strings that only ever appear in a bundle one of our builds already
  # patched: every injected identifier starts with `__cdb`, and
-@@ -219,12 +258,58 @@ def run_nim_patch(nim_bin: Path, target_file: Path) -> bool:
+@@ -219,12 +259,58 @@ def run_nim_patch(nim_bin: Path, target_file: Path) -> bool:
          return False
  
  
@@ -175,7 +176,7 @@ index 850694a..b1a2073 100644
  
      if not patches_dir.is_dir():
          print(f"[ERROR] patches_dir not found: {patches_dir}", file=sys.stderr)
-@@ -273,6 +358,9 @@ def main():
+@@ -273,6 +359,9 @@ def main():
          )
          sys.exit(1)
  
