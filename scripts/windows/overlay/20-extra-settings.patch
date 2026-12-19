@@ -31,9 +31,18 @@ index e04e1b6..61b90d2 100644
      // the session id only; main validates it and writes upstream's own
      // per-session "Auto-archive on merge or close" = false.
 diff --git a/js/extra_settings_main.js b/js/extra_settings_main.js
-index 503b122..4e2c090 100644
+index 503b122..81896b1 100644
 --- a/js/extra_settings_main.js
 +++ b/js/extra_settings_main.js
+@@ -452,7 +452,7 @@
+         { append: sp.append ? sp.append + "\n\n" + text : text, snapshot: false });
+     }
+   }
+-  if (process.platform === "linux") {
++  if (process.platform === "linux" || process.platform === "win32") {
+     globalThis.__cdbCodeSessionInstructions = function (opts) {
+       try {
+         if (!opts || typeof opts !== "object") return;
 @@ -556,10 +556,38 @@
      var value = __cdbEx_readFileKey(p.json, __cdbEx_AAG_KEY);
      return { value: __cdbEx_aagValid(value) ? value : 0, locked: false, warning: warning };
@@ -160,8 +169,12 @@ index 503b122..4e2c090 100644
      // "Keep this session" in the 1P Code page: upstream's per-session
      // "Auto-archive on merge or close" = false, through the engine's own
      // session manager (js/auto_archive_grace.js defines the hook once the
-@@ -5137,18 +5230,12 @@
-         __cdbEx_handlers[ch] = function () { return { ok: false, error: "Code session instructions are Linux only" }; };
+@@ -5133,22 +5226,14 @@
+         __cdbEx_handlers[ch] = function () { return { ok: false, error: "Computer Use app controls are Linux only" }; };
+       } else if (ch.indexOf("cdb-autofix-author:") === 0) {
+         __cdbEx_handlers[ch] = function () { return { ok: false, error: "the Auto-fix author option is Linux only" }; };
+-      } else if (ch.indexOf("cdb-code-instructions:") === 0) {
+-        __cdbEx_handlers[ch] = function () { return { ok: false, error: "Code session instructions are Linux only" }; };
        } else if (ch.indexOf("cdb-tray:") === 0) {
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "the tray icon switch is Linux only" }; };
 -      } else if (ch.indexOf("cdb-archive-grace:") === 0) {
