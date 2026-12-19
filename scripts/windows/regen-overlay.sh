@@ -11,6 +11,7 @@ group() {
         scripts/apply_patches.py|patches/Makefile|scripts/run-feature-tests.sh) echo 10-build-plumbing ;;
         js/extra_settings_*|js/theme_picker_page.html|patches/community/add_feature_theme_picker.nim|patches/core/add_feature_custom_themes.nim|patches/core/add_feature_extra_settings.nim|scripts/tests/core/test-extra-settings-dom.mjs|scripts/tests/core/test-cu-status-main.mjs) echo 20-extra-settings ;;
         js/github_alerts_*|scripts/tests/community/test-github-alerts.mjs) echo 31-github-alerts ;;
+        js/session_start_permission.js|patches/community/add_feature_session_start_always_allow.nim|scripts/tests/community/test-session-start-permission.mjs) echo 35-session-start ;;
         patches/community/add_feature_autofix_*.nim|scripts/tests/community/test-autofix-*.mjs) echo 34-autofix ;;
         scripts/tests/community/test-code-session-instructions.mjs) echo 33-code-instructions ;;
         js/sidebar_sessions_*|scripts/tests/community/test-sidebar-sessions.mjs) echo 32-sidebar-sessions ;;

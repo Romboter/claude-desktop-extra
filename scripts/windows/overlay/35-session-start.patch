@@ -1,0 +1,59 @@
+diff --git a/js/session_start_permission.js b/js/session_start_permission.js
+index 1cf778e..bd0d1ef 100644
+--- a/js/session_start_permission.js
++++ b/js/session_start_permission.js
+@@ -114,7 +114,7 @@
+     // FIRST: the switch. Off means upstream's card, stored grants or not.
+     var enabled = globalThis.__cdbSessionStartDialogEnabled;
+     try {
+-      if (process.platform !== "linux" || typeof enabled !== "function" || enabled() !== true) return;
++      if ((process.platform !== "linux" && process.platform !== "win32") || typeof enabled !== "function" || enabled() !== true) return;
+     } catch (e0) { return; }
+     var store = globalThis.__cdbSessionStartPermission;
+     if (!store || typeof eligible !== "function" || !ctx) return;
+diff --git a/patches/community/add_feature_session_start_always_allow.nim b/patches/community/add_feature_session_start_always_allow.nim
+index a3f6011..2793ead 100644
+--- a/patches/community/add_feature_session_start_always_allow.nim
++++ b/patches/community/add_feature_session_start_always_allow.nim
+@@ -481,7 +481,7 @@ proc apply*(input: string): string =
+     ) & "return true}"
+   let injected =
+     marker &
+-    "if(process.platform===\"linux\"&&globalThis.__cdbSessionStartDialogEnabled?.()===true){let __cdbStartDeps=this.__cdbSessionStartDeps,__cdbStartResult=await (" &
++    "if((process.platform===\"linux\"||process.platform===\"win32\")&&globalThis.__cdbSessionStartDialogEnabled?.()===true){let __cdbStartDeps=this.__cdbSessionStartDeps,__cdbStartResult=await (" &
+     helper & ")(" & data & "," & signal & "," & eligibility & ",{session:" & session &
+     ",sessionId:" & sid & ",mainWindow:()=>" & api & "." & mainExport &
+     ",place:()=>__cdbStartDeps.starts.firstUseSidePlace(" & sid & "," & tool & "," & data &
+diff --git a/scripts/tests/community/test-session-start-permission.mjs b/scripts/tests/community/test-session-start-permission.mjs
+index cd8dad4..7bdf968 100644
+--- a/scripts/tests/community/test-session-start-permission.mjs
++++ b/scripts/tests/community/test-session-start-permission.mjs
+@@ -180,12 +180,13 @@ try {
+     assert.equal(P.enabled(), true); assert.equal(P.store.has(KEY), false, "grants come from the .json only");
+     fs.rmSync(jsonc);
+   });
+-  await test("Windows: no predicate, no store, channels refuse", () => {
++  await test("Windows: the predicate and store exist like on Linux", () => {
+     const W = install(path.join(dir, "windows"), "win32");
++    assert.equal(typeof W.enabled, "function"); assert.notEqual(W.store, undefined);
++  });
++  await test("macOS: no predicate and no store (the settings module does not load there at all)", () => {
++    const W = install(path.join(dir, "mac"), "darwin");
+     assert.equal(W.store, undefined); assert.equal(W.enabled, undefined);
+-    for (const ch of ["cdb-session-start:read", "cdb-session-start:set", "cdb-session-start:revoke"]) {
+-      const r = ipc(W.handlers, ch, true); assert.equal(r.ok, false); assert.match(r.error, /Linux only/);
+-    }
+   });
+ 
+   // ------------------------------------------------------------ 2. helper
+@@ -337,8 +338,8 @@ try {
+     const bad = { store: { has: () => false, revision: 0, grant: () => ({ ok: false }) }, enabled: () => true };
+     assert.equal((await runner(bad, async () => ({ response: 2 }))(input, undefined, yes, ctx())).behavior, "deny");
+   });
+-  await test("Windows: the helper never runs", async () => {
+-    assert.equal(await runner(P, () => { throw Error("unexpected dialog"); }, "win32")(input, undefined, yes, ctx()), undefined);
++  await test("macOS: the helper never runs", async () => {
++    assert.equal(await runner(P, () => { throw Error("unexpected dialog"); }, "darwin")(input, undefined, yes, ctx()), undefined);
+   });
+ 
+   // ------------------------------------------------------- 3. synthetic patch
