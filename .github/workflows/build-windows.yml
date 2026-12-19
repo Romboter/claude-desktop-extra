@@ -57,8 +57,9 @@ env:
   ASAR_VERSION: 3.4.1
 
 jobs:
-  # The build prefers the self-hosted runner on atl-romboter (docs/windows.md) and falls back to a
-  # GitHub-hosted one when that runner is offline, so a powered-off server never leaves builds queued.
+  # The build prefers the GARM scale set cde-micro (smolvm microVMs on atl-romboter) and falls back
+  # to a GitHub-hosted runner when GARM is down, so a powered-off server never leaves builds queued.
+  # GARM keeps one idle runner registered (its name starts with cde-); it vanishes when GARM stops.
   # Listing runners needs repository admin rights, which GITHUB_TOKEN lacks: the fine-grained token
   # secret RUNNER_CHECK_TOKEN (Administration: read, this repository only) provides them. Without it,
   # or on any API error, the fallback is used.
@@ -71,14 +72,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RUNNER_CHECK_TOKEN }}
           # A PR from another repository (a fork) never runs on the self-hosted runners,
-          # even once approved: its code would run unsandboxed on the build host.
+          # even once approved: its code would run on the build host.
           # (head.repo.fork is true for every branch here, this repository being a fork itself.)
           OUTSIDE_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           labels='["ubuntu-24.04"]'
           if [ "$OUTSIDE_PR" = true ]; then echo "labels=$labels" >> "$GITHUB_OUTPUT"; echo "build runner: $labels (pull request from a fork)"; exit 0; fi
-          online=$(gh api "repos/${{ github.repository }}/actions/runners"             --jq '[.runners[] | select(.status == "online" and ([.labels[].name] | index("cde-build")))] | length' 2>/dev/null || echo 0)
-          [ "${online:-0}" -gt 0 ] && labels='["self-hosted","cde-build"]'
+          online=$(gh api "repos/${{ github.repository }}/actions/runners"             --jq '[.runners[] | select(.status == "online" and (.name | startswith("cde-")))] | length' 2>/dev/null || echo 0)
+          [ "${online:-0}" -gt 0 ] && labels='["cde-micro"]'
           echo "labels=$labels" >> "$GITHUB_OUTPUT"
           echo "build runner: $labels"
 
