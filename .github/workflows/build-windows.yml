@@ -77,17 +77,11 @@ jobs:
           echo "labels=$labels" >> "$GITHUB_OUTPUT"
           echo "build runner: $labels"
 
-  build:
+  # The feature suites run once, in parallel with the builds (they do not depend on the
+  # architecture); publish waits for them.
+  test:
     needs: pick-runner
     runs-on: ${{ fromJSON(needs.pick-runner.outputs.labels) }}
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [x64, arm64]
-    outputs:
-      version: ${{ steps.build.outputs.version }}
-      revision: ${{ steps.rev.outputs.revision }}
-      sha: ${{ steps.build.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -116,6 +110,35 @@ jobs:
           # the Windows ones, all on the overlaid code. The DOM suites find the
           # runner image's Google Chrome themselves.
           for cat in core community windows; do bash "$src/scripts/run-feature-tests.sh" "$cat"; done
+
+  build:
+    needs: pick-runner
+    runs-on: ${{ fromJSON(needs.pick-runner.outputs.labels) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+      revision: ${{ steps.rev.outputs.revision }}
+      sha: ${{ steps.build.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Install Node, Nim, asar
+        run: |
+          set -euo pipefail
+          T="$RUNNER_TEMP/tools"; mkdir -p "$T"
+          curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" | tar -xJ -C "$T"
+          curl -fsSL "https://nim-lang.org/download/nim-${NIM_VERSION}-linux_x64.tar.xz" | tar -xJ -C "$T"
+          echo "$T/node-v${NODE_VERSION}-linux-x64/bin" >> "$GITHUB_PATH"
+          echo "$T/nim-${NIM_VERSION}/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.nimble/bin" >> "$GITHUB_PATH"
+          export PATH="$T/node-v${NODE_VERSION}-linux-x64/bin:$T/nim-${NIM_VERSION}/bin:$PATH"
+          npm install -g "@electron/asar@${ASAR_VERSION}"
+          nimble install -y regex
 
       # Revision of this version: 1 for the first build, then 2, 3, ... for every
       # later publish of the same version (tag windows-v<version>-r<N> for N > 1),
@@ -167,9 +190,13 @@ jobs:
           name: windows-${{ matrix.arch }}
           path: dist/
           retention-days: 14
+          compression-level: 0 # the zip is already compressed
 
   smoke-test:
-    needs: build
+    # The ruleset requires build and smoke-test checks only, so the feature tests
+    # (job "test") gate the merge through this job: it fails when they failed.
+    needs: [build, test]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     # Each architecture boots on its own Windows: arm64 on GitHub's Windows 11
     # Arm runner (free for public repositories).
     strategy:
@@ -183,6 +210,10 @@ jobs:
     name: smoke-test (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     steps:
+      - name: Require the feature tests
+        shell: pwsh
+        run: |
+          if ('${{ needs.test.result }}' -ne 'success') { throw "feature tests: ${{ needs.test.result }} (job test)" }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: windows-${{ matrix.arch }}
@@ -259,7 +290,7 @@ jobs:
 
   publish:
     if: ${{ inputs.publish }}
-    needs: [build, smoke-test]
+    needs: [build, smoke-test, test]
     runs-on: ubuntu-24.04
     # Publishes automatically once build and smoke test pass (no approval gate).
     permissions:
