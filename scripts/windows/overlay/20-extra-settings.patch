@@ -224,7 +224,7 @@ index 503b122..b6df1e7 100644
      });
    }
 diff --git a/js/extra_settings_page.js b/js/extra_settings_page.js
-index 14f9bb9..f69c4d9 100644
+index 14f9bb9..0ac2239 100644
 --- a/js/extra_settings_page.js
 +++ b/js/extra_settings_page.js
 @@ -618,12 +618,12 @@
@@ -439,7 +439,7 @@ index 14f9bb9..f69c4d9 100644
        renderDevToolsRow
      ] },
      { title: "Models and 3P", sub: "Extra models and gateway options", items: [
-@@ -4527,6 +4649,28 @@
+@@ -4527,6 +4649,30 @@
        renderCuEscapeAbortRow
      ] }
    ];
@@ -450,7 +450,9 @@ index 14f9bb9..f69c4d9 100644
 +  if (/^Win/.test((typeof navigator !== "undefined" && navigator.platform) || "")) {
 +    var WINDOWS_ROWS = [renderDiffViewsRow, renderPanelTabsRow, renderFilesQuickOpenRow, renderCustomModelsRow,
 +      renderAllowNonAnthropicModelsRow, renderTranscriptLimitsRow, renderThemePickerRow, renderDevToolsRow,
-+      renderAutoArchiveGraceRow, renderJiraTrackerRow, renderUsageStatusRow, renderCacheWarmRow, renderFilesActivityRow];
++      renderAutoArchiveGraceRow, renderJiraTrackerRow, renderUsageStatusRow, renderCacheWarmRow, renderFilesActivityRow,
++      renderSidebarSessionsRow, renderSystemInfoRow, renderCodeInstructionsRow, renderSessionStartAlwaysAllowRow,
++      renderAutoFixAuthorRow, renderAutoFixMergeReadyRow, renderGithubAlertsRow, renderGithubAlertIconsRow];
 +    var keepWindowsRows = function (items) {
 +      var out = [];
 +      items.forEach(function (it) {
@@ -468,7 +470,7 @@ index 14f9bb9..f69c4d9 100644
  
    function renderFeatures(panel, target) {
      clear(panel);
-@@ -5139,7 +5283,7 @@
+@@ -5139,7 +5285,7 @@
        host.appendChild(rcRow);
  
        var files = el("div", "cdbx-note cdbx-models-files",
@@ -477,7 +479,7 @@ index 14f9bb9..f69c4d9 100644
          "Routing changes (a key, a model, a provider) reach open sessions at once. " +
          "New models show in the picker after the Code tab reloads. Sub-agent types, the default sub-agent " +
          "model, the small/fast model and the system-prompt line are handed to each session as it opens. A " +
-@@ -5462,7 +5606,7 @@
+@@ -5462,7 +5608,7 @@
        var keyStored = !!(existing && existing.keyOk && existing.keySource !== "none");
        var key = field(form, "API key", input("password", "", keyStored ? "stored - type to replace"
            : existing && existing.noKey ? "none needed - type one only if the endpoint wants it" : "API key"),
@@ -486,7 +488,7 @@ index 14f9bb9..f69c4d9 100644
        var noKey = field(form, "This endpoint needs no API key", checkbox(!!(existing && existing.noKey)),
          "On for a server that takes requests without a key (Ollama and other local servers): no key is sent and " +
          "none is asked for. A key typed above is still stored and sent.");
-@@ -5988,9 +6132,8 @@
+@@ -5988,9 +6134,8 @@
      var notice = el("div", "cdbx-notice");
      notice.appendChild(el("div", "cdbx-notice-title", "Changes here require a restart of Claude Desktop"));
      notice.appendChild(el("div", "cdbx-notice-body",
@@ -498,7 +500,7 @@ index 14f9bb9..f69c4d9 100644
      var restart = restartButton();
      notice.appendChild(restart);
      panel.appendChild(notice);
-@@ -7794,7 +7937,23 @@
+@@ -7794,7 +7939,26 @@
      return baseTier + 1.5;
    }
  
@@ -507,7 +509,10 @@ index 14f9bb9..f69c4d9 100644
 +  // below), plus these entries for the rows only this build has.
 +  var WINDOWS_SEARCH_TITLES = ["Panel tabs", "Files quick open", "Diff view modes", "Load large sessions in full",
 +    "Jira issue tracker", "Auto-archive delay after a PR merges or closes", "Theme picker", "Developer tools",
-+    "Custom models", "Allow non-Anthropic models"];
++    "Custom models", "Allow non-Anthropic models", "Sessions in the sidebar", "System info in the side panel",
++    "Code session instructions", "Native dialog with 'Allow always' for starting other sessions",
++    "Trusted Auto-fix PR authors", "Auto-fix notices: ready to merge, comments after merge",
++    "GitHub alert callouts", "Alert icons"];
 +  var WINDOWS_SEARCH_EXTRA = [
 +    { title: "Usage and session status",
 +      keywords: "usage session status pace sidebar limits rate weekly five hour remaining" },
@@ -522,7 +527,7 @@ index 14f9bb9..f69c4d9 100644
      var q = (rawQuery || "").trim().toLowerCase();
      if (!q) return [];
      var tokens = q.split(/\s+/).filter(Boolean);
-@@ -7836,6 +7995,8 @@
+@@ -7836,6 +8000,8 @@
      for (var j = 0; j < EXTRA_SEARCH_STATIC.length; j++) {
        var item = EXTRA_SEARCH_STATIC[j];
        if (!kinds[item.kind]) continue;
@@ -531,7 +536,7 @@ index 14f9bb9..f69c4d9 100644
        pool.push({
          kind: item.kind,
          title: item.title,
-@@ -7845,6 +8006,11 @@
+@@ -7845,6 +8011,11 @@
          target: item.section ? { section: item.section } : item.rowTitle ? { rowTitle: item.rowTitle } : null
        });
      }
@@ -665,7 +670,7 @@ index 746b387..ef46963 100644
  
  server.close();
 diff --git a/scripts/tests/core/test-extra-settings-dom.mjs b/scripts/tests/core/test-extra-settings-dom.mjs
-index da51417..59a017e 100644
+index da51417..0328154 100644
 --- a/scripts/tests/core/test-extra-settings-dom.mjs
 +++ b/scripts/tests/core/test-extra-settings-dom.mjs
 @@ -1192,7 +1192,7 @@ async function featuresPanel(featuresItem) {
@@ -677,7 +682,7 @@ index da51417..59a017e 100644
      ok(titlesIn(topGroups[1]).join("|") === appOrder.filter(function (t) { return titlesIn(topGroups[1]).indexOf(t) >= 0; }).join("|") &&
         titlesIn(topGroups[1]).length >= 4,
         "App and window rows in order: " + titlesIn(topGroups[1]).join("|"));
-@@ -4470,11 +4470,34 @@ async function run() {
+@@ -4470,11 +4470,37 @@ async function run() {
    const box = navbox();
  
    // --- the Windows build: the page runs with navigator.platform "Win32" and
@@ -707,7 +712,10 @@ index da51417..59a017e 100644
 +      ["load large Code sessions in full",
 +       "allow non-Anthropic models from a third-party gateway in the model list",
 +       "show the Jira issue tracker",
-+       "Usage and session status"].forEach(function (label) {
++       "Usage and session status",
++       "Sessions in the sidebar",
++       "System info in the side panel",
++       "GitHub alert callouts"].forEach(function (label) {
 +        ok(has(label), "Windows: the shipped row is there: " + label);
 +      });
 +      ok(!!(panel && panel.querySelector("#cdbx-archive-grace-preset")), "Windows: the shipped row is there: the PR archive delay");
@@ -716,7 +724,7 @@ index da51417..59a017e 100644
      window.__cmConfig = { ok: true, enabled: true, configured: true, lockedByJsonc: false, source: "default",
        surfaces: ["ccd", "code"], models: 1, webSearch: "", webSearchLocked: false,
        smallFastModel: "", smallFastModelLocked: false, searchConflict: "", subagentModel: "", subagentModelLocked: false,
-@@ -4490,8 +4513,8 @@ async function run() {
+@@ -4490,8 +4516,8 @@ async function run() {
          keySource: "stored", preset: "opencode-go", sessionHeader: "x-opencode-session", effort: ["low", "max"], context: "1m",
          models: [{ id: "glm-5.3", alias: "claude-glm-5.3", listedAs: ["claude-glm-5.3[1m]"], name: "GLM-5.3",
            description: "", vision: false, thinking: true, context: "1m", effort: ["low", "max"], effortDefault: "max", badge: "", agent: false }] }] };
@@ -727,7 +735,7 @@ index da51417..59a017e 100644
        const winPanel = document.querySelector(".cdbx-panel");
        const winCard = winPanel && winPanel.querySelector(".cdbx-models-card");
        ok(!!winCard && /session header x-opencode-session/.test(winCard.querySelector(".cdbx-state").textContent),
-@@ -4532,10 +4555,10 @@ async function run() {
+@@ -4532,10 +4558,10 @@ async function run() {
          pop.appendChild(lb);
          document.body.appendChild(pop);
  
@@ -740,7 +748,7 @@ index da51417..59a017e 100644
          ok(emptyEl.style.display !== "none", "Windows search: upstream empty state stays visible when no Extra match");
  
          sIn.value = "deepseek";
-@@ -5131,6 +5154,8 @@ window.cdbExtra = {
+@@ -5131,6 +5157,8 @@ window.cdbExtra = {
    transparentChatComposerSet: function (on) { window.__transparentReply=on; return Promise.resolve({ok:true}); },
    githubAlertsRead: function () { return Promise.resolve(window.__ghAlertsState || { ok: true, enabled: !!window.__ghAlertsOn, lockedByJsonc: null }); },
    githubAlertsSet: function (on) { window.__ghAlertsCalls = (window.__ghAlertsCalls || []).concat([on]); window.__ghAlertsOn = on; return Promise.resolve({ ok: true, enabled: on }); },
