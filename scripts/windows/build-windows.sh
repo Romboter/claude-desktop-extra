@@ -156,8 +156,23 @@ sed -i "s#^  var REPO = \"[^\"]*\";#  var REPO = \"$REPO_SLUG\";#" "$SRC/js/wind
 grep -qF "var REPO = \"$REPO_SLUG\";" "$SRC/js/windows_update_notice_main.js" ||
     die "could not stamp the repository into windows_update_notice_main.js"
 log "Update notice follows releases of $REPO_SLUG"
-log "Compiling patches"
-make -C "$SRC/patches" -j"$(nproc)" >/dev/null
+# Compile only what this build runs: the shared Windows set, the ion-dist patches
+# and patches/windows/ (about half of what `make` would build). A patch missing
+# from this list has no binary, and applying it fails loud.
+WINDOWS_ION_PATCHES=(community/add_feature_allow_non_anthropic_models_ion community/add_feature_auto_archive_grace_ion)
+win_set="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import apply_patches as ap; print("\n".join(ap.WINDOWS_PATCH_SET))' "$SRC/scripts")" ||
+    die "cannot read WINDOWS_PATCH_SET from apply_patches.py"
+targets=("${WINDOWS_ION_PATCHES[@]}")
+while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    found=()
+    for f in "$SRC"/patches/{linux,core,community}/"$name".nim; do [ -f "$f" ] && found+=("${f#"$SRC"/patches/}"); done
+    [ "${#found[@]}" -eq 1 ] || die "WINDOWS_PATCH_SET names $name, found ${#found[@]} sources for it"
+    targets+=("${found[0]%.nim}")
+done <<< "$win_set"
+for f in "$SRC"/patches/windows/*.nim; do targets+=("windows/$(basename "$f" .nim)"); done
+log "Compiling ${#targets[@]} patches"
+make -C "$SRC/patches" -j"$(nproc)" "${targets[@]}" >/dev/null
 
 # ion-dist (the third-party inference setup window) is not inside app.asar:
 # its `@patch-type: nim-dir` patches run on a folder, as in
@@ -185,7 +200,6 @@ else
 fi
 [ -f "$ION_DIR/index.html" ] && [ -d "$ION_DIR/assets/v1" ] ||
     die "the staged ion-dist ($ION_FORMAT) has no index.html or assets/v1/ - the setup window's layout moved"
-WINDOWS_ION_PATCHES=(community/add_feature_allow_non_anthropic_models_ion community/add_feature_auto_archive_grace_ion)
 
 # Upstream absorption probe (AGENTS.md Rule 4) on the Windows set: a shared
 # patch that changes nothing in the pristine Windows bundle means Anthropic now
@@ -195,8 +209,6 @@ WINDOWS_ION_PATCHES=(community/add_feature_allow_non_anthropic_models_ion commun
 # folder holding only the Windows set and the Windows ion patch: it probes
 # every patch it finds there.
 log "Probing the Windows patch set for patches upstream absorbed"
-win_set="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import apply_patches as ap; print("\n".join(ap.WINDOWS_PATCH_SET))' "$SRC/scripts")" ||
-    die "cannot read WINDOWS_PATCH_SET from apply_patches.py"
 PROBE="$WORK/probe-patches"
 mkdir -p "$PROBE/linux" "$PROBE/core" "$PROBE/community"
 probed=0
@@ -247,10 +259,11 @@ fi
 
 log "Validating JavaScript syntax"
 bad=0
+js_files=()
 for js in "$WORK/app/app.asar.contents/.vite/build/"*.js "$WORK/app/app.asar.contents/.vite/build/"*-worker/*.js; do
-    [ -f "$js" ] || continue
-    node --check "$js" 2>/dev/null || { echo "  syntax error: $(basename "$js")" >&2; bad=1; }
+    [ -f "$js" ] && js_files+=("$js")
 done
+printf '%s\0' "${js_files[@]}" | xargs -0 -P "$(nproc)" -n 1 sh -c 'node --check "$1" 2>/dev/null || { echo "  syntax error: $(basename "$1")" >&2; exit 1; }' _ || bad=1
 [ "$bad" = 0 ] || die "patched JavaScript does not parse"
 
 # The V8 bytecode cache covers the files we patched: V8 would reject it and
