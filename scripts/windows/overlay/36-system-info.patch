@@ -1,0 +1,150 @@
+diff --git a/js/system_info_main.js b/js/system_info_main.js
+index dd83376..df60db8 100644
+--- a/js/system_info_main.js
++++ b/js/system_info_main.js
+@@ -22,7 +22,7 @@
+  */
+ ;/*__CDB_SYSTEM_INFO__*/(function () {
+   "use strict";
+-  if (typeof process === "undefined" || process.platform !== "linux") return;
++  if (typeof process === "undefined" || (process.platform !== "linux" && process.platform !== "win32")) return;
+   if (globalThis.__cdbSystemInfoMain) return;
+   globalThis.__cdbSystemInfoMain = true;
+ 
+@@ -185,6 +185,7 @@
+ 
+   function scanTemp() {
+     var out = [];
++    if (WIN) return out;
+     list("/sys/class/hwmon").forEach(function (h) {
+       var dir = "/sys/class/hwmon/" + h, name = readText(dir + "/name");
+       list(dir).forEach(function (f) {
+@@ -228,7 +229,11 @@
+     return limited(tempRun, 2000).then(function (v) { return v === TIMEOUT ? null : tempValue; });
+   }
+ 
++  // Windows has no /proc/meminfo, load average or CPU sensor Node can read: the
++  // sample leaves cache, swap, load and temperature out and the page hides them.
++  var WIN = process.platform === "win32";
+   function meminfo() {
++    if (WIN) return Promise.resolve({});
+     return _fsp.readFile("/proc/meminfo", "utf8").then(function (raw) {
+       var out = {};
+       raw.split("\n").forEach(function (line) {
+@@ -244,7 +249,7 @@
+   function startPath(raw) {
+     var home = _os.homedir();
+     var p = typeof raw === "string" && raw.length <= 4096 && raw.indexOf("\0") < 0 ? raw.trim() : "";
+-    if (p === "~" || p.indexOf("~/") === 0) p = home + p.slice(1);
++    if (p === "~" || p.indexOf("~/") === 0 || p.indexOf("~\\") === 0) p = home + p.slice(1);
+     if (!p || !_path.isAbsolute(p)) p = home;
+     return _path.resolve(p);
+   }
+@@ -366,7 +371,7 @@
+         lastCpu = {
+           pct: pct(ptot, tot),
+           perCore: per,
+-          load: _os.loadavg().map(function (v) { return Math.round(v * 100) / 100; }),
++          load: WIN ? null : _os.loadavg().map(function (v) { return Math.round(v * 100) / 100; }),
+           model: String((cur.cpus[0] && cur.cpus[0].model) || "").trim(),
+           threads: cur.cpus.length,
+           tempC: tempC
+@@ -387,7 +392,7 @@
+         cpu: cpu,
+         mem: {
+           total: total, used: total - available, available: available,
+-          cache: (mi.Buffers || 0) + (mi.Cached || 0) + (mi.SReclaimable || 0),
++          cache: WIN ? null : (mi.Buffers || 0) + (mi.Cached || 0) + (mi.SReclaimable || 0),
+           swapTotal: swapTotal, swapUsed: swapTotal - (mi.SwapFree || 0)
+         },
+         // No path in the answer: the page never needs it, and it would tell a
+diff --git a/js/system_info_page.js b/js/system_info_page.js
+index 04f8a95..792f6b7 100644
+--- a/js/system_info_page.js
++++ b/js/system_info_page.js
+@@ -296,7 +296,7 @@
+     r.h.summary.textContent = "CPU " + d.cpu.pct + "%" + DOT + "Mem " + Math.round(100 * d.mem.used / d.mem.total) + "%" + DOT + "Disk " + (dk ? dk.pct + "%" : DASH);
+ 
+     var memPct = Math.round(100 * d.mem.used / d.mem.total);
+-    r.cpu.detail.textContent = "load " + d.cpu.load[0].toFixed(2);
++    r.cpu.detail.textContent = d.cpu.load ? "load " + d.cpu.load[0].toFixed(2) : "";
+     r.cpu.pct.textContent = d.cpu.pct + "%"; level(r.cpu.pct, d.cpu.pct); paint(r.cpu.fill, d.cpu.pct);
+     r.mem.detail.textContent = gib(d.mem.used) + " / " + gib(d.mem.total) + " GiB";
+     r.mem.pct.textContent = memPct + "%"; level(r.mem.pct, memPct); paint(r.mem.fill, memPct);
+@@ -318,10 +318,11 @@
+       level(f, p);
+     });
+     r.cpuModel.textContent = d.cpu.threads + " threads" + (model(d.cpu.model) ? DOT + model(d.cpu.model) : "");
+-    r.cpuLoad.textContent = "Load average " + d.cpu.load.map(function (v) { return v.toFixed(2); }).join(DOT);
++    show(r.cpuLoad, !!d.cpu.load);
++    r.cpuLoad.textContent = d.cpu.load ? "Load average " + d.cpu.load.map(function (v) { return v.toFixed(2); }).join(DOT) : "";
+     show(r.cpuTemp, typeof d.cpu.tempC === "number");
+     r.cpuTemp.textContent = typeof d.cpu.tempC === "number" ? "Temperature " + temp(d.cpu.tempC) : "";
+-    r.memAvail.textContent = "Available " + gib(d.mem.available) + " GiB" + DOT + "Cache " + gib(d.mem.cache) + " GiB";
++    r.memAvail.textContent = "Available " + gib(d.mem.available) + " GiB" + (typeof d.mem.cache === "number" ? DOT + "Cache " + gib(d.mem.cache) + " GiB" : "");
+     var hasSwap = d.mem.swapTotal > 0;
+     show(r.swapHead, hasSwap); show(r.swapBar.track, hasSwap);
+     if (hasSwap) {
+diff --git a/scripts/tests/community/test-system-info.mjs b/scripts/tests/community/test-system-info.mjs
+index 5f46a62..d5870c9 100644
+--- a/scripts/tests/community/test-system-info.mjs
++++ b/scripts/tests/community/test-system-info.mjs
+@@ -52,7 +52,7 @@ function load(dir, opts = {}) {
+     webContents: { getAllWebContents: () => created }
+   };
+   const sandbox = {
+-    require: (m) => (m === "electron" ? electron : m === "fs" && opts.fs ? opts.fs : Module.createRequire(import.meta.url)(m)),
++    require: (m) => (m === "electron" ? electron : m === "fs" && opts.fs ? opts.fs : m === "os" && opts.freemem !== undefined ? { ...os, freemem: () => opts.freemem } : Module.createRequire(import.meta.url)(m)),
+     process: { platform: opts.platform || "linux", env: {}, pid: process.pid },
+     console, setTimeout, clearTimeout, Promise, Date, Math, JSON
+   };
+@@ -113,7 +113,9 @@ console.log("\nA. Main module: off by default, unit, routing, .jsonc precedence,
+   ok(off && off.ok === false, "sampler answers ok:false while the switch is off");
+ 
+   const win = load(dir, { platform: "win32" });
+-  ok(typeof win.sandbox.__cdbSystemInfoSample === "undefined" && !win.appHandlers["web-contents-created"], "not on win32");
++  ok(typeof win.sandbox.__cdbSystemInfoSample === "function" && !!win.appHandlers["web-contents-created"], "installs on win32 (the Windows build)");
++  const mac = load(dir, { platform: "darwin" });
++  ok(typeof mac.sandbox.__cdbSystemInfoSample === "undefined" && !mac.appHandlers["web-contents-created"], "not on darwin");
+   rmSync(dir, { recursive: true, force: true });
+ }
+ 
+@@ -121,7 +123,8 @@ console.log("\nB. Sampler on this machine");
+ {
+   const dir = mkdtempSync(join(tmpdir(), "cdb-sys-"));
+   writeFileSync(join(dir, "claude-desktop-extra.json"), '{"systemInfo": true}\n');
+-  const t = load(dir);
++  const FREE = Math.floor(os.totalmem() / 3); // a fixed free-memory reading: the live one moves between the two calls
++  const t = load(dir, { freemem: FREE });
+   const s = await t.sandbox.__cdbSystemInfoSample("~/cdb-no-such-dir/x");
+   ok(s && s.ok === true, "sample answers ok:true");
+   ok(s.disk && !("path" in s.disk) && !("dir" in s.disk), "the answer names no directory");
+@@ -130,11 +133,18 @@ console.log("\nB. Sampler on this machine");
+   ok(s.cpu.perCore.length === os.cpus().length && s.cpu.threads === os.cpus().length, "one value per thread");
+   ok(Number.isInteger(s.cpu.pct) && s.cpu.pct >= 0 && s.cpu.pct <= 100, "CPU % is an integer 0..100");
+   ok(s.cpu.load.length === 3, "three load averages");
+-  ok(Math.abs(s.mem.used - (os.totalmem() - os.freemem())) < 64 * 1048576, "memory used = total - freemem");
++  ok(s.mem.used === os.totalmem() - FREE && s.mem.available === FREE, "memory used = total - freemem");
+   ok(s.mem.cache > 0 && s.mem.swapTotal >= s.mem.swapUsed, "cache and swap from /proc/meminfo");
+   ok(s.disk.total > 0 && s.disk.used + s.disk.free <= s.disk.total && s.disk.pct >= 0 && s.disk.pct <= 100, "disk numbers are consistent");
+   ok(s.cpu.tempC === null || (typeof s.cpu.tempC === "number" && s.cpu.tempC > 0 && s.cpu.tempC < 150), "temperature is null or plausible Celsius");
+ 
++  // The Windows build: no /proc, load average or sensor to read; those parts are left out.
++  const w = load(dir, { platform: "win32", freemem: FREE });
++  const ws = await w.sandbox.__cdbSystemInfoSample("~");
++  ok(ws && ws.ok === true && ws.cpu.load === null && ws.cpu.tempC === null, "win32: no load average, no temperature");
++  ok(ws.mem.cache === null && ws.mem.swapTotal === 0 && ws.mem.used === os.totalmem() - FREE, "win32: no cache or swap, memory from os");
++  ok(ws.cpu.perCore.length === os.cpus().length && ws.disk && ws.disk.total > 0, "win32: per-thread CPU and disk still answered");
++
+   const sub = join(dir, "real");
+   mkdirSync(sub);
+   ok((await dirOf(sub)) === sub, "an existing folder is used as given");
+@@ -463,7 +473,7 @@ console.log("\nE. Extra settings wiring");
+   const pageSrc = readFileSync(join(ROOT, "js/extra_settings_page.js"), "utf8");
+   ok(/"cdb-system-info:read"[\s\S]*?"cdb-system-info:set"[\s\S]*?"cdb-system-info:unit-read"[\s\S]*?"cdb-system-info:unit-set"[\s\S]*?"cdb-system-info:sample"/.test(main), "all five handlers exist");
+   ok(/__cdbSystemInfoRefresh\(\)/.test(main) && /__cdbSystemInfoSample\(/.test(main), "handlers refresh pages and call the sampler");
+-  ok(/ch\.indexOf\("cdb-system-info:"\) === 0/.test(main), "Linux-only stub for the channels");
++  ok(!/ch\.indexOf\("cdb-system-info:"\) === 0/.test(main), "the channels are not stubbed on Windows");
+   ok(/systemInfoRead[\s\S]*?systemInfoSet[\s\S]*?systemInfoUnitRead[\s\S]*?systemInfoUnitSet[\s\S]*?systemInfoSample/.test(bridge), "the bridge exposes all five methods");
+   ok(/var FEATURE_GROUPS = [\s\S]*?title:\s*"Code"[\s\S]*?renderSidebarSessionsRow,\s*renderSystemInfoRow/.test(pageSrc), "row listed in the Code group after Sessions");
+   ok(/Fahrenheit/.test(pageSrc) && /Celsius/.test(pageSrc), "the row offers Fahrenheit and Celsius");

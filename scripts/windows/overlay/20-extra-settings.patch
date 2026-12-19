@@ -31,7 +31,7 @@ index e04e1b6..61b90d2 100644
      // the session id only; main validates it and writes upstream's own
      // per-session "Auto-archive on merge or close" = false.
 diff --git a/js/extra_settings_main.js b/js/extra_settings_main.js
-index 503b122..de0f523 100644
+index 503b122..b6df1e7 100644
 --- a/js/extra_settings_main.js
 +++ b/js/extra_settings_main.js
 @@ -146,7 +146,7 @@
@@ -196,7 +196,7 @@ index 503b122..de0f523 100644
      // "Keep this session" in the 1P Code page: upstream's per-session
      // "Auto-archive on merge or close" = false, through the engine's own
      // session manager (js/auto_archive_grace.js defines the hook once the
-@@ -5131,24 +5224,10 @@
+@@ -5131,26 +5224,10 @@
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "the Computer Use glow switch is Linux only" }; };
        } else if (ch.indexOf("cdb-cu-ax:") === 0) {
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "Computer Use app controls are Linux only" }; };
@@ -218,11 +218,13 @@ index 503b122..de0f523 100644
 -        __cdbEx_handlers[ch] = function () { return { ok: false, error: "GitHub alert callouts are Linux only" }; };
 -      } else if (ch.indexOf("cdb-sidebar-sessions:") === 0) {
 -        __cdbEx_handlers[ch] = function () { return { ok: false, error: "the Sessions sidebar row is Linux only" }; };
-       } else if (ch.indexOf("cdb-system-info:") === 0) {
-         __cdbEx_handlers[ch] = function () { return { ok: false, error: "System info in the side panel is Linux only" }; };
+-      } else if (ch.indexOf("cdb-system-info:") === 0) {
+-        __cdbEx_handlers[ch] = function () { return { ok: false, error: "System info in the side panel is Linux only" }; };
        }
+     });
+   }
 diff --git a/js/extra_settings_page.js b/js/extra_settings_page.js
-index 14f9bb9..e0c9bad 100644
+index 14f9bb9..f69c4d9 100644
 --- a/js/extra_settings_page.js
 +++ b/js/extra_settings_page.js
 @@ -618,12 +618,12 @@
@@ -332,7 +334,16 @@ index 14f9bb9..e0c9bad 100644
    // --- Code: Auto-fix notices (ready to merge, comments after merge) -------
    // Off by default. Main side: cdb-autofix-merge-ready:* in
    // js/extra_settings_main.js; the wrappers in
-@@ -4257,6 +4327,44 @@
+@@ -4215,6 +4285,8 @@
+       toast: function (on) { return on ? "System section added to the side panel" : "System section removed"; }
+     });
+     if (!row || typeof api.systemInfoUnitRead !== "function" || typeof api.systemInfoUnitSet !== "function") return row;
++    // Windows (the Windows build) shows no CPU temperature, so there is no unit to choose.
++    if (/^Win/.test((typeof navigator !== "undefined" && navigator.platform) || "")) return row;
+ 
+     var node = el("div", "cdbx-row"), main = el("div", "cdbx-row-main"), aside = el("div", "cdbx-row-aside");
+     main.appendChild(el("div", "cdbx-id", "Temperature unit"));
+@@ -4257,6 +4329,44 @@
      return row;
    }
  
@@ -377,7 +388,7 @@ index 14f9bb9..e0c9bad 100644
    function renderGithubAlertsRow(panel) {
      return renderToggleRow(panel, {
        section: "Chat appearance",
-@@ -4352,7 +4460,8 @@
+@@ -4352,7 +4462,8 @@
        var active = result.active || null;
  
        function card(entry) {
@@ -387,7 +398,7 @@ index 14f9bb9..e0c9bad 100644
          node.type = "button";
  
          var dots = el("div", "cdbx-dots");
-@@ -4372,7 +4481,7 @@
+@@ -4372,7 +4483,7 @@
          node.appendChild(dots);
          node.appendChild(el("div", "cdbx-cardname", entry.displayName));
          node.appendChild(el("div", "cdbx-badge",
@@ -396,7 +407,7 @@ index 14f9bb9..e0c9bad 100644
  
          node.addEventListener("click", function () {
            api.themesApply(entry.name).then(function (res) {
-@@ -4421,6 +4530,14 @@
+@@ -4421,6 +4532,14 @@
            shown++;
          });
  
@@ -411,7 +422,7 @@ index 14f9bb9..e0c9bad 100644
          THEME_SECTIONS.forEach(function (section) {
            var list = buckets[section.key];
            if (!list || !list.length) return;
-@@ -4500,6 +4617,7 @@
+@@ -4500,6 +4619,7 @@
        renderCodeInstructionsRow,
        renderSessionStartAlwaysAllowRow,
        renderJiraTrackerRow,
@@ -419,7 +430,7 @@ index 14f9bb9..e0c9bad 100644
        { title: "Pull requests", sub: "Auto-fix and auto-archive for your GitHub PRs", items: [
          renderAutoFixAuthorRow,
          renderAutoFixMergeReadyRow,
-@@ -4517,6 +4635,8 @@
+@@ -4517,6 +4637,8 @@
        renderFrostedReplyFieldRow,
        renderGithubAlertsRow,
        renderGithubAlertIconsRow,
@@ -428,7 +439,7 @@ index 14f9bb9..e0c9bad 100644
        renderDevToolsRow
      ] },
      { title: "Models and 3P", sub: "Extra models and gateway options", items: [
-@@ -4527,6 +4647,28 @@
+@@ -4527,6 +4649,28 @@
        renderCuEscapeAbortRow
      ] }
    ];
@@ -457,7 +468,7 @@ index 14f9bb9..e0c9bad 100644
  
    function renderFeatures(panel, target) {
      clear(panel);
-@@ -5139,7 +5281,7 @@
+@@ -5139,7 +5283,7 @@
        host.appendChild(rcRow);
  
        var files = el("div", "cdbx-note cdbx-models-files",
@@ -466,7 +477,7 @@ index 14f9bb9..e0c9bad 100644
          "Routing changes (a key, a model, a provider) reach open sessions at once. " +
          "New models show in the picker after the Code tab reloads. Sub-agent types, the default sub-agent " +
          "model, the small/fast model and the system-prompt line are handed to each session as it opens. A " +
-@@ -5462,7 +5604,7 @@
+@@ -5462,7 +5606,7 @@
        var keyStored = !!(existing && existing.keyOk && existing.keySource !== "none");
        var key = field(form, "API key", input("password", "", keyStored ? "stored - type to replace"
            : existing && existing.noKey ? "none needed - type one only if the endpoint wants it" : "API key"),
@@ -475,7 +486,7 @@ index 14f9bb9..e0c9bad 100644
        var noKey = field(form, "This endpoint needs no API key", checkbox(!!(existing && existing.noKey)),
          "On for a server that takes requests without a key (Ollama and other local servers): no key is sent and " +
          "none is asked for. A key typed above is still stored and sent.");
-@@ -5988,9 +6130,8 @@
+@@ -5988,9 +6132,8 @@
      var notice = el("div", "cdbx-notice");
      notice.appendChild(el("div", "cdbx-notice-title", "Changes here require a restart of Claude Desktop"));
      notice.appendChild(el("div", "cdbx-notice-body",
@@ -487,7 +498,7 @@ index 14f9bb9..e0c9bad 100644
      var restart = restartButton();
      notice.appendChild(restart);
      panel.appendChild(notice);
-@@ -7794,7 +7935,23 @@
+@@ -7794,7 +7937,23 @@
      return baseTier + 1.5;
    }
  
@@ -511,7 +522,7 @@ index 14f9bb9..e0c9bad 100644
      var q = (rawQuery || "").trim().toLowerCase();
      if (!q) return [];
      var tokens = q.split(/\s+/).filter(Boolean);
-@@ -7836,6 +7993,8 @@
+@@ -7836,6 +7995,8 @@
      for (var j = 0; j < EXTRA_SEARCH_STATIC.length; j++) {
        var item = EXTRA_SEARCH_STATIC[j];
        if (!kinds[item.kind]) continue;
@@ -520,7 +531,7 @@ index 14f9bb9..e0c9bad 100644
        pool.push({
          kind: item.kind,
          title: item.title,
-@@ -7845,6 +8004,11 @@
+@@ -7845,6 +8006,11 @@
          target: item.section ? { section: item.section } : item.rowTitle ? { rowTitle: item.rowTitle } : null
        });
      }
@@ -618,7 +629,7 @@ index 466c689..3223ac3 100644
        # Groups: 0 the cache assigned, 1 the cache the IIFE returns, 2 the memo,
        # 3 the getter, 4 the cache the getter returns. 0, 1 and 4 must agree.
 diff --git a/scripts/tests/core/test-cu-status-main.mjs b/scripts/tests/core/test-cu-status-main.mjs
-index 746b387..5272e32 100644
+index 746b387..ef46963 100644
 --- a/scripts/tests/core/test-cu-status-main.mjs
 +++ b/scripts/tests/core/test-cu-status-main.mjs
 @@ -1701,16 +1701,16 @@ section("Cowork (Linux): win32 refusals");
@@ -642,6 +653,17 @@ index 746b387..5272e32 100644
    const sysOuts = await Promise.all([
      w.call("cdb-system-info:read"),
      w.call("cdb-system-info:set", true),
+@@ -1718,8 +1718,8 @@ section("Cowork (Linux): win32 refusals");
+     w.call("cdb-system-info:unit-set", "C"),
+     w.call("cdb-system-info:sample", "~"),
+   ]);
+-  ok(sysOuts.every((c) => J(c) === J({ ok: false, error: "System info in the side panel is Linux only" })),
+-     "System info channels answer Linux only on win32", J(sysOuts));
++  ok(sysOuts.every((c) => !(c && /Linux only/.test(c.error || ""))),
++     "System info channels are not refused on win32 (the Windows build runs the feature)", J(sysOuts));
+ }
+ 
+ server.close();
 diff --git a/scripts/tests/core/test-extra-settings-dom.mjs b/scripts/tests/core/test-extra-settings-dom.mjs
 index da51417..59a017e 100644
 --- a/scripts/tests/core/test-extra-settings-dom.mjs
