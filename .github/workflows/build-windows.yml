@@ -239,7 +239,8 @@ jobs:
             '[usage-status] installed (main)',
             '[files-activity] installed (main)',
             '[github-alerts] installed (main)',
-            '[sidebar-sessions] installed (main)'
+            '[sidebar-sessions] installed (main)',
+            '[system-info] installed (main)'
           )
           do {
             Start-Sleep -Seconds 5
