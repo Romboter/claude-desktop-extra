@@ -309,7 +309,8 @@ jobs:
 
   resolve:
     needs: [sync, build, release-merged]
-    if: success() && (needs.build.result == 'success' || needs.release-merged.result == 'success')
+    # Not success(): it skips this job when release-merged is skipped (manual runs).
+    if: ${{ !cancelled() && !failure() && (needs.build.result == 'success' || needs.release-merged.result == 'success') }}
     runs-on: ubuntu-24.04
     permissions:
       issues: write
