@@ -1,3 +1,29 @@
+diff --git a/baseline/SYSTEM_INFO_ANCHORS.md b/baseline/SYSTEM_INFO_ANCHORS.md
+index 82ace01..777e8e0 100644
+--- a/baseline/SYSTEM_INFO_ANCHORS.md
++++ b/baseline/SYSTEM_INFO_ANCHORS.md
+@@ -10,7 +10,7 @@ The patch's only build-time anchor is the bundle's `"use strict";` prologue (fal
+ |---|---|---|---|
+ | Section title | `section[data-rail-section]` > header `button[aria-expanded]` > `span.shrink-0` with the text `Environment`, `Changes`, `Connectors`, `Outputs` | `railSection(card, title)`: the card id first (`[data-rail-card="environment"] section[data-rail-section]`), the English title only as a fallback | - |
+ | Card wrappers | `[data-rail-card]` around each section: `environment`, `pullRequests` (Changes, class `hidden` unless it holds the repository nav), `flask`, `connectors`, `outputs`, `servers`, `backgroundTasks` (empty slots carry `data-rail-slot-off`) | insert after `pullRequests`, or after `environment` when `pullRequests` is `display: none` (no repository) or missing; our card is `data-rail-card="cdb-system-info"` so upstream's separator rule (`[[data-session-rail-flat]_...~[data-rail-card]>&]:before:bg-alpha-1`) draws the line above it | `anchor:changes` (falls back after Environment) |
+-| Header | `div._top_*` > `div._title_*` > button (`aria-expanded`, `data-panel-open`, `aria-controls`) > title, chevron `[data-cds="Icon"]` (`reveal-on-hover` open; `-rotate-90 page-rtl:rotate-90 forced-colors:overflow-clip` closed), summary `span.ms-auto` (`invisible` + `aria-hidden` open), grab `[data-rail-grab]`; grip `[data-rail-grip]` | cloned from Connectors (else Environment), grip, grab, ids and aria links removed | `anchor:header` (section not shown) |
++| Header | `div._top_*` > `div._title_*` > button (`aria-expanded`, `data-panel-open`, `aria-controls`) > title, chevron `[data-cds="Icon"]` (`reveal-on-hover` open; `-rotate-90 page-rtl:rotate-90 forced-colors:overflow-clip` closed), summary `span.ms-auto` (`invisible` + `aria-hidden` open), grab `[data-rail-grab]`; grip `[data-rail-grip]` | cloned from Connectors (else Environment); grip and grab kept for the look, ids, aria links and dnd-kit description removed; our own pointer drag drives them | `anchor:header` (section not shown) |
+ | Section state | `section` gains `pb-sm` and `data-open` when open, `data-closed` when closed; the panel `div[data-rail-panel]` is removed when closed | mirrored on our section | - |
+ | Show more | Connectors: `button.flex.min-h-list-row ... text-secondary hover:text-primary` with `span.min-w-0.truncate` "Show more" / "Show less" (expands inline) | button classes copied | - |
+ | Folder row | Environment: `button` with `span.truncate` (`briohr`) and `span[aria-label="~/Documents"]` | folder = aria-label + `/` + name | `anchor:folder` (disk of the home folder) |
+diff --git a/docs/system-info.md b/docs/system-info.md
+index 13e8fdc..62998a3 100644
+--- a/docs/system-info.md
++++ b/docs/system-info.md
+@@ -7,7 +7,7 @@ Patch: [`add_feature_system_info.nim`](../patches/community/add_feature_system_i
+ ## Behavior
+ 
+ - **Where:** local Code sessions only (the route has `local_`). Cloud sessions and other pages get nothing.
+-- **Position:** right after **Changes**. When upstream hides Changes (a folder that is not a repository), the section sits after **Environment**. It has no reorder grip: upstream's section order does not know it.
++- **Position:** right after **Changes**. When upstream hides Changes (a folder that is not a repository), the section sits after **Environment**. It has its own reorder grip (drag it, or focus it and press Up or Down); the place is saved as a position among the visible sections. Upstream's drag does not know the section, so dragging another section past it moves that section only.
+ - **Rows:** CPU (`load <1 min>` and %), Memory (`used / total GiB` and %), Disk (`<free> GiB free` and % of the session folder's file system).
+ - **Show more** (like Connectors, turns into **Show less**): one bar per CPU thread, the CPU model and thread count, the load average, the CPU temperature, available memory and cache, swap, and the disk's used and total size.
+ - **Temperature:** a plain number with a degree sign, in Fahrenheit by default (`136°F`). Settings -> the **Temperature unit** row under the switch changes it to Celsius. Without a CPU sensor (many VMs) the line is hidden.
 diff --git a/js/system_info_main.js b/js/system_info_main.js
 index dd83376..df60db8 100644
 --- a/js/system_info_main.js
@@ -59,10 +85,69 @@ index dd83376..df60db8 100644
          },
          // No path in the answer: the page never needs it, and it would tell a
 diff --git a/js/system_info_page.js b/js/system_info_page.js
-index 04f8a95..792f6b7 100644
+index 04f8a95..51c9eec 100644
 --- a/js/system_info_page.js
 +++ b/js/system_info_page.js
-@@ -296,7 +296,7 @@
+@@ -25,6 +25,7 @@
+   var CARD = "cdb-system-info";
+   var KEY_COLLAPSED = "cdb-system-info-collapsed";
+   var KEY_MORE = "cdb-system-info-more";
++  var KEY_POS = "cdb-system-info-pos";
+   var DEG = "\u00b0", DOT = " \u00b7 ", DASH = "\u2014";
+   var AMBER = "#d9922b";
+   var NS = "http://www.w3.org/2000/svg";
+@@ -45,6 +46,13 @@
+     return false;
+   }
+ 
++  // Saved place: how many visible cards come before ours (null = after Changes).
++  function loadPos() {
++    try { var v = window.localStorage.getItem(KEY_POS); return v === null || v === "" || isNaN(+v) ? null : Math.max(0, +v | 0); } catch (e) { return null; }
++  }
++  function savePos(n) { try { window.localStorage.setItem(KEY_POS, String(n)); } catch (e) {} }
++  var pos = loadPos();
++  var justDragged = false;
+   var collapsed = store(KEY_COLLAPSED);
+   var more = store(KEY_MORE);
+   var data = null;
+@@ -184,11 +192,14 @@
+   // React props, so upstream's handlers never see clicks on it.
+   function header(template) {
+     var top = template.firstElementChild.cloneNode(true);
+-    Array.prototype.forEach.call(top.querySelectorAll("[data-rail-grip], [data-rail-grab]"), function (n) { n.remove(); });
+     Array.prototype.forEach.call(top.querySelectorAll("[id], [aria-controls], [aria-describedby]"), function (n) {
+       n.removeAttribute("id"); n.removeAttribute("aria-controls"); n.removeAttribute("aria-describedby");
+     });
+     top.removeAttribute("id");
++    // Keep upstream's grip and hit area for the look; drop its dnd-kit wiring (our own drag below).
++    var grip = top.querySelector("[data-rail-grip]");
++    var grab = top.querySelector("[data-rail-grab]");
++    if (grip) { grip.removeAttribute("aria-roledescription"); grip.setAttribute("aria-label", "Reorder System"); }
+     var btn = top.querySelector("button[aria-expanded]");
+     var title = btn && btn.querySelector("span.shrink-0");
+     var chevron = btn && btn.querySelector('[data-cds="Icon"]');
+@@ -198,7 +209,7 @@
+     btn.removeAttribute("data-panel-open");
+     var chevronBase = chevron ? chevron.className.replace(/(^|\s)(reveal-on-hover|-rotate-90|page-rtl:rotate-90|forced-colors:overflow-clip)(?=\s|$)/g, " ").replace(/\s+/g, " ").trim() : "";
+     var summaryBase = summary.className.replace(/(^|\s)invisible(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
+-    return { node: top, btn: btn, chevron: chevron, chevronBase: chevronBase, summary: summary, summaryBase: summaryBase };
++    return { node: top, grip: grip, grab: grab, btn: btn, chevron: chevron, chevronBase: chevronBase, summary: summary, summaryBase: summaryBase };
+   }
+ 
+   function build() {
+@@ -256,8 +267,11 @@
+     section.appendChild(panel);
+     card.appendChild(section);
+ 
++    [h.grip, h.grab].forEach(function (n) { if (n) n.addEventListener("pointerdown", startDrag); });
++    if (h.grip) h.grip.addEventListener("keydown", gripKey);
+     h.btn.addEventListener("click", function (ev) {
+       ev.preventDefault(); ev.stopPropagation();
++      if (justDragged) { justDragged = false; return; }
+       collapsed = !collapsed; store(KEY_COLLAPSED, collapsed); render();
+     });
+     moreBtn.addEventListener("click", function (ev) {
+@@ -296,7 +310,7 @@
      r.h.summary.textContent = "CPU " + d.cpu.pct + "%" + DOT + "Mem " + Math.round(100 * d.mem.used / d.mem.total) + "%" + DOT + "Disk " + (dk ? dk.pct + "%" : DASH);
  
      var memPct = Math.round(100 * d.mem.used / d.mem.total);
@@ -71,7 +156,7 @@ index 04f8a95..792f6b7 100644
      r.cpu.pct.textContent = d.cpu.pct + "%"; level(r.cpu.pct, d.cpu.pct); paint(r.cpu.fill, d.cpu.pct);
      r.mem.detail.textContent = gib(d.mem.used) + " / " + gib(d.mem.total) + " GiB";
      r.mem.pct.textContent = memPct + "%"; level(r.mem.pct, memPct); paint(r.mem.fill, memPct);
-@@ -318,10 +318,11 @@
+@@ -318,10 +332,11 @@
        level(f, p);
      });
      r.cpuModel.textContent = d.cpu.threads + " threads" + (model(d.cpu.model) ? DOT + model(d.cpu.model) : "");
@@ -85,8 +170,105 @@ index 04f8a95..792f6b7 100644
      var hasSwap = d.mem.swapTotal > 0;
      show(r.swapHead, hasSwap); show(r.swapBar.track, hasSwap);
      if (hasSwap) {
+@@ -360,12 +375,83 @@
+     if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
+   }
+ 
++  // The other cards that are on screen (upstream leaves empty data-rail-slot-off placeholders).
++  function cards() {
++    var all = document.querySelectorAll("[data-rail-card]"), out = [];
++    for (var i = 0; i < all.length; i++) {
++      var c = all[i];
++      if (c === wrap || c.hasAttribute("data-rail-slot-off") || getComputedStyle(c).display === "none") continue;
++      out.push(c);
++    }
++    return out;
++  }
++
++  // Where our card goes: {parent, ref} to insertBefore, or null.
++  function slot() {
++    var list = pos === null ? [] : cards();
++    var a = list.length ? null : anchor();
++    if (!list.length && !a) return null;
++    var ref = list.length ? (pos >= list.length ? list[list.length - 1].nextSibling : list[pos]) : a.nextSibling;
++    var parent = list.length ? (pos >= list.length ? list[list.length - 1] : list[pos]).parentNode : a.parentNode;
++    while (ref && ref === wrap) ref = ref.nextSibling;
++    return { parent: parent, ref: ref };
++  }
++
++  function setPos(n) {
++    pos = Math.max(0, n); savePos(pos);
++    ensure();
++  }
++
++  function startDrag(ev) {
++    if (ev.button !== 0 || !wrap) return;
++    var handle = ev.currentTarget, y0 = ev.clientY, moving = false, to = 0, line = null;
++    try { handle.setPointerCapture(ev.pointerId); } catch (e) {}
++    function target(y) {
++      var list = cards(), n = 0;
++      for (var i = 0; i < list.length; i++) { var r = list[i].getBoundingClientRect(); if (y > r.top + r.height / 2) n = i + 1; }
++      return { n: n, list: list };
++    }
++    function move(e) {
++      if (!moving && Math.abs(e.clientY - y0) < 4) return;
++      if (!moving) { moving = true; line = el("div"); line.style.cssText = "position:fixed;height:2px;border-radius:1px;background:var(--accent-main-100,#d97757);pointer-events:none;z-index:9999"; document.body.appendChild(line); document.body.style.userSelect = "none"; }
++      var t = target(e.clientY); to = t.n;
++      if (!t.list.length) { line.style.display = "none"; return; }
++      var ref = t.list[Math.min(to, t.list.length - 1)].getBoundingClientRect();
++      line.style.display = "";
++      line.style.left = ref.left + "px"; line.style.width = ref.width + "px";
++      line.style.top = (to >= t.list.length ? ref.bottom : ref.top) - 1 + "px";
++    }
++    function end(e, cancel) {
++      handle.removeEventListener("pointermove", move);
++      handle.removeEventListener("pointerup", up);
++      handle.removeEventListener("pointercancel", cancelUp);
++      try { handle.releasePointerCapture(ev.pointerId); } catch (x) {}
++      document.body.style.userSelect = "";
++      if (line) line.remove();
++      if (moving) { justDragged = true; setTimeout(function () { justDragged = false; }, 0); if (!cancel) setPos(to); }
++    }
++    function up(e) { end(e, false); }
++    function cancelUp(e) { end(e, true); }
++    handle.addEventListener("pointermove", move);
++    handle.addEventListener("pointerup", up);
++    handle.addEventListener("pointercancel", cancelUp);
++  }
++
++  // Keyboard: Up and Down on the grip move the card one place.
++  function gripKey(ev) {
++    if (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") return;
++    ev.preventDefault();
++    var list = cards(), cur = 0;
++    for (var i = 0; i < list.length; i++) if (list[i].compareDocumentPosition(wrap) & 4) cur = i + 1;
++    setPos(cur + (ev.key === "ArrowDown" ? 1 : -1));
++  }
++
+   function ensure() {
+     lastEnsure = Date.now();
+     if (!routeOk()) { remove(); return; }
+-    var a = anchor();
+-    if (!a || !a.parentNode) { remove(); return; }
+-    if (wrap && wrap.isConnected && wrap.previousElementSibling === a) return;
++    var sl = slot();
++    if (!sl || !sl.parent) { remove(); return; }
++    if (wrap && wrap.isConnected && wrap.parentNode === sl.parent && wrap.nextSibling === sl.ref) return;
+     if (!wrap) {
+       // A failed build (no header to copy) is retried at most every 5 s.
+       if (Date.now() - buildFailedAt < 5000) return;
+@@ -373,7 +459,8 @@
+       if (!wrap) { buildFailedAt = Date.now(); return; }
+       render();
+     }
+-    a.parentNode.insertBefore(wrap, a.nextSibling);
++    sl = slot();
++    if (sl && sl.parent) sl.parent.insertBefore(wrap, sl.ref);
+     tick();
+   }
+ 
 diff --git a/scripts/tests/community/test-system-info.mjs b/scripts/tests/community/test-system-info.mjs
-index 5f46a62..d5870c9 100644
+index 5f46a62..34ebd6d 100644
 --- a/scripts/tests/community/test-system-info.mjs
 +++ b/scripts/tests/community/test-system-info.mjs
 @@ -52,7 +52,7 @@ function load(dir, opts = {}) {
@@ -139,7 +321,56 @@ index 5f46a62..d5870c9 100644
    const sub = join(dir, "real");
    mkdirSync(sub);
    ok((await dirOf(sub)) === sub, "an existing folder is used as given");
-@@ -463,7 +473,7 @@ console.log("\nE. Extra settings wiring");
+@@ -234,7 +244,7 @@ console.log("\nD. Headless Chromium DOM suite");
+       `<span class="shrink-0">${title}</span><span data-cds="Icon" class="transition-transform duration-fast text-secondary reveal-on-hover" aria-hidden="true">&#xE0A1;</span>` +
+       `<span class="ms-auto min-w-0 truncate ps-sm text-footnote font-normal text-secondary invisible _yieldsToGrip_ceczh" aria-hidden="true">${summary}</span>` +
+       `<span aria-hidden="true" data-rail-grab="" class="absolute"></span></button></div>` +
+-      `<div role="button" data-rail-grip="" aria-describedby="DndDescribedBy-0" aria-label="Reorder ${title}" class="_grip_ceczh"></div></div>`;
++      `<div role="button" tabindex="0" data-rail-grip="" aria-roledescription="Draggable section" aria-describedby="DndDescribedBy-0" aria-label="Reorder ${title}" class="_grip_ceczh"></div></div>`;
+     const SEC = "group/railcard flex shrink-0 flex-col py-md relative pb-sm";
+     const html = `<!doctype html>
+ <html data-cdb-test-path="/epitaxy/local_abc">
+@@ -291,7 +301,8 @@ later(function step1() {
+   var sec = w && w.querySelector("section");
+   ok(sec && /group\\/railcard/.test(sec.className) && sec.hasAttribute("data-rail-section"), "D1: section classes copied from upstream");
+   ok(w && w.querySelector("button[aria-expanded] > span.shrink-0").textContent === "System", "D1: title is System");
+-  ok(w && !w.querySelector("[data-rail-grip],[data-rail-grab],[id],[aria-controls],[aria-describedby]"), "D1: no grip, grab handle, ids or aria links copied");
++  ok(w && !w.querySelector("[id],[aria-controls],[aria-describedby],[aria-roledescription]"), "D1: no ids, aria links or dnd-kit description copied");
++  ok(w && w.querySelector("[data-rail-grip]") && w.querySelector("[data-rail-grab]") && w.querySelector("[data-rail-grip]").getAttribute("aria-label") === "Reorder System", "D1: grip and grab area kept, relabelled for System");
+   ok(calls[0] === "~/Documents/briohr", "D1: the sampler gets the Environment folder");
+ 
+   ok(txt("cpu") === "CPU load 1.06 3%", "D2: CPU line");
+@@ -338,9 +349,28 @@ function step4() {
+     S.mem.used = Math.round(S.mem.total * 0.88);
+     S.disk.pct = 97;
+     window.__cdbSystemInfo.tick();
+-    later(step10);
++    later(stepR);
+   });
+ }
++function stepR() {
++  var grip = q("[data-cdb-system-info] [data-rail-grip]");
++  var prevId = function () { var p = wrapEl()[0].previousElementSibling; return p && p.getAttribute("data-rail-card"); };
++  function key(k) { grip.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })); }
++  key("ArrowDown");
++  ok(prevId() === "connectors" && localStorage.getItem("cdb-system-info-pos") === "3", "R1: ArrowDown moves it after Connectors and saves the place");
++  key("ArrowUp"); key("ArrowUp");
++  ok(prevId() === "environment", "R2: ArrowUp twice puts it after Environment");
++  var h = grip;
++  function ptr(type, y) { h.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientY: y, pointerId: 7 })); }
++  ptr("pointerdown", 100); ptr("pointermove", -500); ptr("pointerup", -500);
++  ok(wrapEl()[0].parentNode.querySelector("[data-rail-card]") === wrapEl()[0] && localStorage.getItem("cdb-system-info-pos") === "0", "R3: dragging above every card makes it first");
++  var toggled = q("[data-cdb-system-info] button[aria-expanded]").getAttribute("aria-expanded");
++  q("[data-cdb-system-info] button[aria-expanded]").click();
++  ok(q("[data-cdb-system-info] button[aria-expanded]").getAttribute("aria-expanded") === toggled, "R4: the click that ends a drag does not collapse the section");
++  localStorage.removeItem("cdb-system-info-pos");
++  run(true);
++  later(step10);
++}
+ function step10() {
+   var memFill = q('[data-cdb-system-metric="mem"] .text-secondary > div');
+   var diskFill = q('[data-cdb-system-metric="disk"] .text-secondary > div');
+@@ -463,7 +493,7 @@ console.log("\nE. Extra settings wiring");
    const pageSrc = readFileSync(join(ROOT, "js/extra_settings_page.js"), "utf8");
    ok(/"cdb-system-info:read"[\s\S]*?"cdb-system-info:set"[\s\S]*?"cdb-system-info:unit-read"[\s\S]*?"cdb-system-info:unit-set"[\s\S]*?"cdb-system-info:sample"/.test(main), "all five handlers exist");
    ok(/__cdbSystemInfoRefresh\(\)/.test(main) && /__cdbSystemInfoSample\(/.test(main), "handlers refresh pages and call the sampler");
