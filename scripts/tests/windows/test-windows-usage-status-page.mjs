@@ -94,6 +94,18 @@ function run(name, runs, kind, probe, extra) {
 }
 const q = (s) => `document.querySelectorAll(${JSON.stringify(s)}).length`;
 
+// Row markup captured from Claude's web UI (Dec 2026): the title and its
+// "iconless" label sit inside span.sb-row-title, and a running session carries
+// a screen-reader label. If Claude changes this again, the capture must be
+// refreshed from the live DOM; until then this guards our selectors.
+const NEW_ROW = `<div data-row data-row-key="n"><button type="button" data-roving-item data-row-main-button role="link" class="sb-row-main hit-row-main"><span class="sb-row-title"><span data-row-label="iconless" class="flex min-w-0 flex-1 items-center ps-sidebar-iconless-row"><span class="block min-w-0 flex-1"><span><span data-plain-title>Private runner fallback priority</span><span class="sr-only" data-find-omitted data-session-status> Running</span></span></span></span></span></button></div>`;
+run("new-sidebar-row", [true], "ok",
+  `var m = document.querySelector('[data-row-key="n"] [data-row-main-button]');
+   ok(!!m && m.getAttribute("data-up-session") === "running", "a running session in the new row markup is marked running");
+   var lab = document.querySelector('[data-row-key="n"] [data-row-label="iconless"]');
+   ok(!!lab && getComputedStyle(lab, "::before").content !== "none" && getComputedStyle(lab, "::before").content !== "normal", "the gear is drawn before the title");`,
+  `<script>document.querySelector(".dframe-recents-by-mode").insertAdjacentHTML("beforeend", ${JSON.stringify(NEW_ROW)});</script>`);
+
 run("enabled", [true], "ok",
   `ok(${q("#usage-pace .up-row")} === 2, "sidebar usage row shows two limits");
    ok(document.querySelector("#usage-pace .up-pace").textContent === "10% over pace", "pace text beside Usage");
