@@ -232,6 +232,9 @@ jobs:
     permissions:
       contents: write
     uses: ./.github/workflows/build-windows.yml
+    # pick-runner needs RUNNER_CHECK_TOKEN to see the self-hosted runners; without it
+    # the release builds fall back to GitHub-hosted runners.
+    secrets: inherit
     with:
       publish: true
       ref: master
@@ -248,6 +251,7 @@ jobs:
     permissions:
       contents: write
     uses: ./.github/workflows/build-windows.yml
+    secrets: inherit
     with:
       publish: true
       ref: ${{ github.event.pull_request.merge_commit_sha }}
