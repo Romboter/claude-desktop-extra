@@ -167,7 +167,9 @@ jobs:
                 | sed -n 's/^[0-9A-Fa-f]\{40\} AnthropicClaude-\(.*\)-full\.nupkg [0-9]*$/\1/p' | sort -V | tail -1)
             fi
             [ -n "$v" ] || { echo "::error::no version in Anthropic's RELEASES"; exit 1; }
-            last=$(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName -q '.[].tagName' \
+            # curl, not gh: the self-hosted Linux runners have no gh installed.
+            last=$(curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+              | { grep -oE '"tag_name": *"[^"]*"' || true; } | sed -E 's/.*"([^"]*)"$/\1/' \
               | { grep -E "^windows-v${v//./\.}(-r[0-9]+)?$" || true; } \
               | sed -E 's/^.*-r([0-9]+)$/\1/; t; s/.*/1/' | sort -n | tail -1)
             [ -z "$last" ] || rev=$((last + 1))
