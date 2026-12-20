@@ -895,6 +895,14 @@
   const PULSE_COLORS = [['--cds-text-muted', 'running'], ['--cds-fill-warning', 'awaiting'], ['--cds-fill-accent', 'ready']];
 
   function sessionState(row) {
+    // Newer Claude: a screen-reader label in the title, e.g. " Running".
+    const label = row.querySelector('[data-session-status]')?.textContent.trim();
+    if (label) {
+      if (/run|work/i.test(label)) return 'running';
+      if (AWAITING_LABEL.test(label)) return 'awaiting';
+      if (/error|fail/i.test(label)) return 'error';
+      return 'ready';
+    }
     const dot = DOT_KINDS[row.querySelector('.status-dot[data-kind]')?.dataset.kind];
     if (dot) return dot;
     const attention = ATTENTION[row.querySelector('[data-attention]')?.dataset.attention];
@@ -964,7 +972,7 @@
     // Session rows: rows of the sidebar other than its navigation, with an
     // icon or a title in its place.
     for (const main of scope.querySelectorAll('[data-row-main-button]:not([data-row-nav])')) {
-      if (!main.querySelector(':scope > :is(.df-leading-slot, [data-row-label="iconless"])')) continue;
+      if (!main.querySelector(':is(.df-leading-slot, [data-row-label="iconless"])')) continue;
       const state = inferReady(main, sessionState(main.closest('[data-row]') ?? main));
       setAttribute(main, 'data-up-session', state ?? 'idle');
       setAttribute(main, 'data-up-badge', badges[state] ?? null);
