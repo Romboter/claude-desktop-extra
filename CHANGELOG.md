@@ -2,6 +2,23 @@
 
 All notable changes to the claude-desktop-extra packages will be documented in this file.
 
+## 2026-12-22
+
+### Quick write on Wayland (#394)
+
+- **Dictate, Speak and Type in any app.** Anthropic's Quick write (hold a key, speak, the text is typed at the cursor) is X11-only upstream. It now works on Wayland with sway, Hyprland and KDE Plasma 6.6+, and is turned on under Settings -> Desktop app -> Quick write. Patches [`fix_quick_write_wayland.nim`](patches/linux/fix_quick_write_wayland.nim) and [`fix_quick_write_settings_icon.nim`](patches/linux/fix_quick_write_settings_icon.nim), guide: [docs/quick-write.md](docs/quick-write.md).
+- **What you notice per desktop.** KDE asks once for keyboard control; without it a dictation ends as a copy on the clipboard, and Speak and Type ("Write for me") do not run. The desktop accessibility switch is on while Quick write is on. A rainbow "Extra" mark in the settings section lists what differs on your desktop and offers setup steps. On sway, no script may reload the configuration while a Quick write key is held: a fault in sway can end the session ([details](docs/quick-write.md#quick-write-on-sway)). As on X11, the text is copied instead of typed where the field cannot be read.
+- GNOME follows in a later release; other Wayland desktops keep Anthropic's refusal. `CDB_QUICK_WRITE_WAYLAND=0` switches it off, and `claude-desktop --diagnose` has a "Quick write" section.
+- **Computer Use on Hyprland and sway.** On Hyprland a request of a particular length no longer freezes the desktop for 1.5 seconds. The help text of "Escape stops Computer Use" was wrong for sway: with sway's default keyboard grouping Escape still reaches your apps.
+- Thanks to @OmiChrome, whose pull request #395 brought the first working dictation on KDE Plasma Wayland.
+
+### Transparent window: overlapping text and dark bands on 19.39161 (thanks @sidlikesgrapess, #396)
+
+- **Text no longer runs through page headers** (Explore, Artifacts, Scheduled, Plugins). Their header ground is hidden, so the page showed through the tabs once scrolled; it is now masked away at the header's lower edge, following the scroll. On Plugins, the header height is the one upstream measures.
+- **Claude Duet panes no longer overlap the chat.** Tasks, Make and an opened session lie over the chat and hid it with a solid ground. The covered layers, which upstream marks `[inert]`, are now hidden. The dark band under Duet's top bar is gone; the messages fade out there instead.
+- **A side pane that covers the chat stays readable.** In a narrow window, or with a pane expanded, the pane lies over the chat; the covered chat is now hidden instead of showing through the pane.
+- **Dark bands cleared:** the Meetings header, its shadow and the scrim behind its input; the Code side panel's tab strip and browser address bar; in-flow `bg-ground` fills such as the box behind the last step of a Duet task. Dialogs, menus, cards and sticky bars stay solid.
+
 ## 2026-12-21
 
 ### Nix: Quick Entry and bundled pages load again (#392)
