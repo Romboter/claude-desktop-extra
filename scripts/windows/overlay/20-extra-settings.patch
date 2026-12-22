@@ -1,5 +1,5 @@
 diff --git a/js/extra_settings_bridge.js b/js/extra_settings_bridge.js
-index e04e1b6..61b90d2 100644
+index 58c35d1..0711e64 100644
 --- a/js/extra_settings_bridge.js
 +++ b/js/extra_settings_bridge.js
 @@ -90,6 +90,18 @@
@@ -31,7 +31,7 @@ index e04e1b6..61b90d2 100644
      // the session id only; main validates it and writes upstream's own
      // per-session "Auto-archive on merge or close" = false.
 diff --git a/js/extra_settings_main.js b/js/extra_settings_main.js
-index 503b122..b6df1e7 100644
+index 22bd84d..43918ac 100644
 --- a/js/extra_settings_main.js
 +++ b/js/extra_settings_main.js
 @@ -146,7 +146,7 @@
@@ -119,7 +119,7 @@ index 503b122..b6df1e7 100644
      return /-3p$/.test(ud) ? ud : ud + "-3p";
    }
  
-@@ -4229,6 +4259,52 @@
+@@ -4508,6 +4538,52 @@
        if (typeof globalThis.__cdbGithubAlertsRefresh === "function") globalThis.__cdbGithubAlertsRefresh();
        return { ok: true, enabled: enabled, path: res.path };
      },
@@ -172,7 +172,7 @@ index 503b122..b6df1e7 100644
      // Reduced projection of the theme registry. cdb-themes:apply / :active stay
      // owned by the theme picker patch; only this list is ours, because the full
      // entries carry every token of every palette.
-@@ -4441,6 +4517,23 @@
+@@ -4720,6 +4796,23 @@
        if (res.ok) { try { globalThis.__cdbArchiveGraceWebRefresh?.(); } catch (e) {} }
        return res.ok ? { ok: true, minutes: minutes, path: res.path, warning: __cdbEx_aagPref().warning || null } : res;
      },
@@ -196,7 +196,7 @@ index 503b122..b6df1e7 100644
      // "Keep this session" in the 1P Code page: upstream's per-session
      // "Auto-archive on merge or close" = false, through the engine's own
      // session manager (js/auto_archive_grace.js defines the hook once the
-@@ -5131,26 +5224,10 @@
+@@ -5416,26 +5509,10 @@
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "the Computer Use glow switch is Linux only" }; };
        } else if (ch.indexOf("cdb-cu-ax:") === 0) {
          __cdbEx_handlers[ch] = function () { return { ok: false, error: "Computer Use app controls are Linux only" }; };
@@ -224,7 +224,7 @@ index 503b122..b6df1e7 100644
      });
    }
 diff --git a/js/extra_settings_page.js b/js/extra_settings_page.js
-index 14f9bb9..0ac2239 100644
+index 19f15b0..5ababaa 100644
 --- a/js/extra_settings_page.js
 +++ b/js/extra_settings_page.js
 @@ -618,12 +618,12 @@
@@ -593,7 +593,7 @@ index bc092dd..4efa4e4 100644
  __cdbPk_win.webContents.on("did-fail-load",function(e,code,desc,url,main){if(main!==false)__cdbPk_log("page load failed "+code+" "+desc)});
  __cdbPk_win.loadFile(a.html).catch(function(){});
 diff --git a/patches/core/add_feature_custom_themes.nim b/patches/core/add_feature_custom_themes.nim
-index b3bf2ce..dfac964 100644
+index 6b2f743..840c6c3 100644
 --- a/patches/core/add_feature_custom_themes.nim
 +++ b/patches/core/add_feature_custom_themes.nim
 @@ -243,7 +243,7 @@ static:

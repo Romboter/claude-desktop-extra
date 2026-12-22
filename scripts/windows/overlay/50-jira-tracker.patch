@@ -84,7 +84,7 @@ index ab8797c..d6f3db3 100644
          s.folders[f.project] = f.path;
          s.folders = cleanFolders(s.folders);
 diff --git a/js/jira_tracker_view.js b/js/jira_tracker_view.js
-index 44cd0cc..6c0aaef 100644
+index d97fe8d..59b6a13 100644
 --- a/js/jira_tracker_view.js
 +++ b/js/jira_tracker_view.js
 @@ -1,6 +1,6 @@
@@ -113,7 +113,7 @@ index e926faf..ca0926e 100644
    assert.equal(withSort("assignee = currentUser()", "updated"), "assignee = currentUser() ORDER BY updated DESC");
    assert.equal(withSort("assignee = currentUser()", "priority"), "assignee = currentUser() ORDER BY priority DESC, updated DESC");
 diff --git a/scripts/tests/community/test-jira-ipc.mjs b/scripts/tests/community/test-jira-ipc.mjs
-index a7012ab..30aa532 100644
+index c2d59ec..f99ba2a 100644
 --- a/scripts/tests/community/test-jira-ipc.mjs
 +++ b/scripts/tests/community/test-jira-ipc.mjs
 @@ -233,8 +233,18 @@ try {
@@ -137,7 +137,7 @@ index a7012ab..30aa532 100644
    });
    await test("bridge: fixed jira channels, shaped arguments; preload: fixed methods", () => {
      const calls = []; let exposed = null;
-@@ -754,9 +764,11 @@ try {
+@@ -758,9 +768,11 @@ try {
    const RECT = { x: 260, y: 0, width: 940, height: 800 };
    const on = (w) => w.call("cdb-jira-pref:set", w.claude, { enabled: true });
  

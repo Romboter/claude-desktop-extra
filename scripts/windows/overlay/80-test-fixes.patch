@@ -1,5 +1,5 @@
 diff --git a/scripts/tests/community/test-cu-escape-abort.mjs b/scripts/tests/community/test-cu-escape-abort.mjs
-index c9dd333..a2bee58 100644
+index a3c9aab..b28c0a8 100644
 --- a/scripts/tests/community/test-cu-escape-abort.mjs
 +++ b/scripts/tests/community/test-cu-escape-abort.mjs
 @@ -362,6 +362,10 @@ if (process.argv[2] === "--version") {

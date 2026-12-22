@@ -12,9 +12,27 @@ index 1cf778e..bd0d1ef 100644
      var store = globalThis.__cdbSessionStartPermission;
      if (!store || typeof eligible !== "function" || !ctx) return;
 diff --git a/patches/community/add_feature_session_start_always_allow.nim b/patches/community/add_feature_session_start_always_allow.nim
-index a3f6011..2793ead 100644
+index a3f6011..1182cdc 100644
 --- a/patches/community/add_feature_session_start_always_allow.nim
 +++ b/patches/community/add_feature_session_start_always_allow.nim
+@@ -334,7 +334,7 @@ proc apply*(input: string): string =
+       ValueError, "session-start: native rule matcher is not exported from " & apiChunk
+     )
+   let startGates = input.findAll(
+-    re2"""function ([\w$]+)\([\w$]+,[\w$]+,[\w$]+,[\w$]+,[\w$]+,[\w$]+\)\{if\(![\w$]+\.has\([\w$]+\)[^{}]*;return [\w$]+\.[\w$]+\([\w$]+\)\|\|[\w$]+\([\w$]+,[\w$]+,[\w$]+\)\|\|(?:[\w$]+\.[\w$]+\([\w$]+,[\w$]+\)\|\|)?[\w$]+\([\w$]+,[\w$]+,[\w$]+\)(?:\+[\w$]+\.[\w$]+\([\w$]+,[\w$]+\)>10|>=10)\}"""
++    re2"""function ([\w$]+)\([\w$]+,[\w$]+,[\w$]+,[\w$]+,[\w$]+,[\w$]+\)\{if\(![\w$]+(?:\.[\w$]+)*\.has\([\w$]+\)[^{}]*;return [\w$]+\.[\w$]+\([\w$]+\)\|\|[\w$]+\([\w$]+,[\w$]+,[\w$]+\)\|\|(?:[\w$]+\.[\w$]+\([\w$]+,[\w$]+\)\|\|)?[\w$]+\([\w$]+,[\w$]+,[\w$]+\)(?:\+[\w$]+\.[\w$]+\([\w$]+,[\w$]+\)>10|>=10)\}"""
+   )
+   if startGates.len != 1:
+     raise newException(
+@@ -352,7 +352,7 @@ proc apply*(input: string): string =
+   # `let O=mf(s,n),k=this.refusalWhereNobodyAnswers(b,E,O);if(k)return k;let A=this.cardOfAsk(b,r,x,C);return this.raiseCard(b,A,{signal:a,...`
+   # (up to v19.9903.1 inline: `let F=(0,Q.randomUUID)(),I=t.Ut(),oe=ES(s?.toolUseID),...`).
+   let anchors = input.findAll(
+-    re2"let ([\w$]+)=this\.cardOfAsk\(([\w$]+),([\w$]+),[\w$]+,[\w$]+\);return this\.raiseCard\(([\w$]+),([\w$]+),\{signal:([\w$]+),"
++    re2"let ([\w$]+)=this\.cardOfAsk\(([\w$]+),([\w$]+),[\w$]+,[\w$]+\);return (?:[\w$]+\.[\w$]+\()?this\.raiseCard\(([\w$]+),([\w$]+),\{signal:([\w$]+),"
+   )
+   var hits = 0
+   var anchor = ""
 @@ -481,7 +481,7 @@ proc apply*(input: string): string =
      ) & "return true}"
    let injected =
@@ -24,6 +42,15 @@ index a3f6011..2793ead 100644
      helper & ")(" & data & "," & signal & "," & eligibility & ",{session:" & session &
      ",sessionId:" & sid & ",mainWindow:()=>" & api & "." & mainExport &
      ",place:()=>__cdbStartDeps.starts.firstUseSidePlace(" & sid & "," & tool & "," & data &
+@@ -490,7 +490,7 @@ proc apply*(input: string): string =
+   proc guarded(text: string): bool =
+     var m: RegexMatch2
+     text.find(
+-      re2"[,\s]([\w$]+)=this\.refusalWhereNobodyAnswers\([\w$]+,[\w$]+,[\w$]+\);if\(([\w$]+)\)return ([\w$]+);$",
++      re2"[,\s]([\w$]+)=this\.refusalWhereNobodyAnswers\([\w$]+,[\w$]+,[\w$]+(?:,[\w$]+&&![\w$]+)?\);if\(([\w$]+)\)return ([\w$]+);$",
+       m,
+     ) and text[m.group(0)] == text[m.group(1)] and text[m.group(0)] == text[m.group(2)]
+ 
 diff --git a/scripts/tests/community/test-session-start-permission.mjs b/scripts/tests/community/test-session-start-permission.mjs
 index cd8dad4..7bdf968 100644
 --- a/scripts/tests/community/test-session-start-permission.mjs

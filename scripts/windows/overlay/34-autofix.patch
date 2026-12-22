@@ -1,3 +1,34 @@
+diff --git a/patches/community/add_feature_autofix_author.nim b/patches/community/add_feature_autofix_author.nim
+index 266a245..a828ad2 100644
+--- a/patches/community/add_feature_autofix_author.nim
++++ b/patches/community/add_feature_autofix_author.nim
+@@ -40,7 +40,7 @@ let byNumRe =
+ # known App via fd(PR, slug.hostname), else push access) and the result's
+ # ownCreate, bounded to the same method.
+ let branchRe =
+-  re2"""([\w$]+)\(([\w$]+),([\w$]+)\)(\|\|[\w$]+\.number!==void 0&&[\w$]+\.has\([\w$]+\.number\)\|\|[\w$]+\([\w$]+,([\w$]+)\.hostname\))(\?!0:await this\.authorMayPush\([\s\S]*?ownCreate:)([\w$]+)===null\?void 0:([\w$]+)\(([\w$]+),([\w$]+)\)((?:,[^}]*)?\}\))"""
++  re2"""([\w$]+)\(([\w$]+),([\w$]+)\)(\|\|[\w$]+\.number!==void 0&&[\w$]+\.has\([\w$]+\.number\)\|\|[\w$]+\([\w$]+,([\w$]+)\.hostname\))(\?!0:await this\.authorMayPush\([\s\S]*?ownCreate:)([\w$]+)===null\?void 0:([\w$]+)\(([\w$]+),([\w$]+)\)((?:,[^}]*)?\}(?:,[\w$]+\.hostname)?\))"""
+ # Sites 4+5, discoverPrByHeadSha: the same-repo discovery branch (the fork
+ # branch, which needs the user's own fork, stays upstream's) and ownCreate.
+ let shaRe =
+@@ -49,7 +49,7 @@ let shaRe =
+ let preRes = [
+   re2"""ownCreate:await this\.getGhLogin\([\w$]+\)\.then\(\([\w$]+=>[\w$]+===null\?void 0:[\w$]+\([\w$]+,[\w$]+\)\)\)""",
+   re2"""\|\|[\w$]+\([\w$]+,[\w$]+\.hostname\)\?!0:await this\.authorMayPush\(""",
+-  re2"""ownCreate:[\w$]+===null\?void 0:[\w$]+\([\w$]+,[\w$]+\)(?:,[^}]*)?\}\)""",
++  re2"""ownCreate:[\w$]+===null\?void 0:[\w$]+\([\w$]+,[\w$]+\)(?:,[^}]*)?\}(?:,[\w$]+\.hostname)?\)""",
+   re2"""\|\|[\w$]+\([\w$]+,[\w$]+\.hostname\)\|\|await this\.authorMayPush\(""",
+   re2"""ownCreate:[\w$]+!==null&&![\w$]+\([\w$]+,[\w$]+\)\?!1:void 0""",
+ ]
+@@ -57,7 +57,7 @@ let preRes = [
+ let ownEndRes = [
+   re2"""ownCreate:await this\.getGhLogin\([\w$]+\)\.then\(\([\w$]+=>[\w$]+===null\?void 0:[\w$]+\([\w$]+,[\w$]+\)\|\|globalThis\.__cdbAutoFixAuthorAllowed\?\.\([\w$]+\.user\?\.login,[\w$]+\?\?["`]github\.com["`]\)===true\)\)""",
+   re2"""\|\|[\w$]+\([\w$]+,[\w$]+\.hostname\)\|\|globalThis\.__cdbAutoFixAuthorAllowed\?\.\([\w$]+\.user\?\.login,[\w$]+\.hostname\)===true\?!0:await this\.authorMayPush\(""",
+-  re2"""ownCreate:[\w$]+===null\?void 0:[\w$]+\([\w$]+,[\w$]+\)\|\|globalThis\.__cdbAutoFixAuthorAllowed\?\.\([\w$]+\.user\?\.login,[\w$]+\.hostname\)===true(?:,[^}]*)?\}\)""",
++  re2"""ownCreate:[\w$]+===null\?void 0:[\w$]+\([\w$]+,[\w$]+\)\|\|globalThis\.__cdbAutoFixAuthorAllowed\?\.\([\w$]+\.user\?\.login,[\w$]+\.hostname\)===true(?:,[^}]*)?\}(?:,[\w$]+\.hostname)?\)""",
+   re2"""\|\|[\w$]+\([\w$]+,[\w$]+\.hostname\)\|\|globalThis\.__cdbAutoFixAuthorAllowed\?\.\([\w$]+\.user\?\.login,[\w$]+\.hostname\)===true\|\|await this\.authorMayPush\(""",
+   re2"""ownCreate:[\w$]+!==null&&![\w$]+\([\w$]+,[\w$]+\)&&!\(globalThis\.__cdbAutoFixAuthorAllowed\?\.\([\w$]+\.user\?\.login,[\w$]+\.hostname\)===true\)\?!1:void 0""",
+ ]
 diff --git a/patches/community/add_feature_autofix_merge_ready.nim b/patches/community/add_feature_autofix_merge_ready.nim
 index bc4c196..eb57a0a 100644
 --- a/patches/community/add_feature_autofix_merge_ready.nim
