@@ -1,5 +1,5 @@
 diff --git a/baseline/SYSTEM_INFO_ANCHORS.md b/baseline/SYSTEM_INFO_ANCHORS.md
-index 82ace01..777e8e0 100644
+index 82ace01a..777e8e0a 100644
 --- a/baseline/SYSTEM_INFO_ANCHORS.md
 +++ b/baseline/SYSTEM_INFO_ANCHORS.md
 @@ -10,7 +10,7 @@ The patch's only build-time anchor is the bundle's `"use strict";` prologue (fal
@@ -12,7 +12,7 @@ index 82ace01..777e8e0 100644
  | Show more | Connectors: `button.flex.min-h-list-row ... text-secondary hover:text-primary` with `span.min-w-0.truncate` "Show more" / "Show less" (expands inline) | button classes copied | - |
  | Folder row | Environment: `button` with `span.truncate` (`briohr`) and `span[aria-label="~/Documents"]` | folder = aria-label + `/` + name | `anchor:folder` (disk of the home folder) |
 diff --git a/docs/system-info.md b/docs/system-info.md
-index 13e8fdc..62998a3 100644
+index 13e8fdcb..62998a33 100644
 --- a/docs/system-info.md
 +++ b/docs/system-info.md
 @@ -7,7 +7,7 @@ Patch: [`add_feature_system_info.nim`](../patches/community/add_feature_system_i
@@ -25,7 +25,7 @@ index 13e8fdc..62998a3 100644
  - **Show more** (like Connectors, turns into **Show less**): one bar per CPU thread, the CPU model and thread count, the load average, the CPU temperature, available memory and cache, swap, and the disk's used and total size.
  - **Temperature:** a plain number with a degree sign, in Fahrenheit by default (`136°F`). Settings -> the **Temperature unit** row under the switch changes it to Celsius. Without a CPU sensor (many VMs) the line is hidden.
 diff --git a/js/system_info_main.js b/js/system_info_main.js
-index dd83376..df60db8 100644
+index dd833765..df60db8b 100644
 --- a/js/system_info_main.js
 +++ b/js/system_info_main.js
 @@ -22,7 +22,7 @@
@@ -85,7 +85,7 @@ index dd83376..df60db8 100644
          },
          // No path in the answer: the page never needs it, and it would tell a
 diff --git a/js/system_info_page.js b/js/system_info_page.js
-index 04f8a95..51c9eec 100644
+index 04f8a95a..51c9eec3 100644
 --- a/js/system_info_page.js
 +++ b/js/system_info_page.js
 @@ -25,6 +25,7 @@
@@ -268,7 +268,7 @@ index 04f8a95..51c9eec 100644
    }
  
 diff --git a/scripts/tests/community/test-system-info.mjs b/scripts/tests/community/test-system-info.mjs
-index 5f46a62..34ebd6d 100644
+index 5f46a62b..34ebd6d8 100644
 --- a/scripts/tests/community/test-system-info.mjs
 +++ b/scripts/tests/community/test-system-info.mjs
 @@ -52,7 +52,7 @@ function load(dir, opts = {}) {

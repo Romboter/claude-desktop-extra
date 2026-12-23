@@ -1,5 +1,5 @@
 diff --git a/js/sidebar_sessions_main.js b/js/sidebar_sessions_main.js
-index d6da719..6556cd0 100644
+index d6da7195..6556cd07 100644
 --- a/js/sidebar_sessions_main.js
 +++ b/js/sidebar_sessions_main.js
 @@ -16,7 +16,7 @@
@@ -12,7 +12,7 @@ index d6da719..6556cd0 100644
    globalThis.__cdbSidebarSessionsMain = true;
  
 diff --git a/scripts/tests/community/test-sidebar-sessions.mjs b/scripts/tests/community/test-sidebar-sessions.mjs
-index 70129ef..484db22 100644
+index 70129efe..484db220 100644
 --- a/scripts/tests/community/test-sidebar-sessions.mjs
 +++ b/scripts/tests/community/test-sidebar-sessions.mjs
 @@ -86,6 +86,12 @@ function load(dir, opts = {}) {

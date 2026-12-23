@@ -1,5 +1,5 @@
 diff --git a/patches/Makefile b/patches/Makefile
-index 5c385da..5e7a792 100644
+index 5c385da6..5e7a7923 100644
 --- a/patches/Makefile
 +++ b/patches/Makefile
 @@ -1,9 +1,10 @@
@@ -52,7 +52,7 @@ index 5c385da..5e7a792 100644
  clean:
  	@rm -rf $(BINS) .nimcache
 diff --git a/scripts/apply_patches.py b/scripts/apply_patches.py
-index 4ff701c..2f9e416 100644
+index 4ff701cc..2f9e4164 100644
 --- a/scripts/apply_patches.py
 +++ b/scripts/apply_patches.py
 @@ -11,7 +11,11 @@ target location.
@@ -194,7 +194,7 @@ index 4ff701c..2f9e416 100644
      nim_jobs_by_target = {}  # real_target -> list[(patch_file, nim_binary)]
  
 diff --git a/scripts/run-feature-tests.sh b/scripts/run-feature-tests.sh
-index 24fcc07..704d38d 100644
+index 24fcc072..704d38d1 100644
 --- a/scripts/run-feature-tests.sh
 +++ b/scripts/run-feature-tests.sh
 @@ -1,5 +1,5 @@

@@ -1,5 +1,5 @@
 diff --git a/scripts/tests/community/test-code-session-instructions.mjs b/scripts/tests/community/test-code-session-instructions.mjs
-index 443c658..ac45bc5 100644
+index 443c6585..ac45bc50 100644
 --- a/scripts/tests/community/test-code-session-instructions.mjs
 +++ b/scripts/tests/community/test-code-session-instructions.mjs
 @@ -6,7 +6,7 @@

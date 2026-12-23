@@ -1,5 +1,5 @@
 diff --git a/js/github_alerts_main.js b/js/github_alerts_main.js
-index acf9341..aba022e 100644
+index acf93417..aba022e7 100644
 --- a/js/github_alerts_main.js
 +++ b/js/github_alerts_main.js
 @@ -22,7 +22,7 @@
@@ -12,7 +12,7 @@ index acf9341..aba022e 100644
    globalThis.__cdbGithubAlertsMain = true;
  
 diff --git a/scripts/tests/community/test-github-alerts.mjs b/scripts/tests/community/test-github-alerts.mjs
-index b326680..4456693 100644
+index b3266807..4456693d 100644
 --- a/scripts/tests/community/test-github-alerts.mjs
 +++ b/scripts/tests/community/test-github-alerts.mjs
 @@ -59,7 +59,7 @@ function load(dir, opts = {}) {

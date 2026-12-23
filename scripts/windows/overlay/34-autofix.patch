@@ -1,5 +1,5 @@
 diff --git a/patches/community/add_feature_autofix_author.nim b/patches/community/add_feature_autofix_author.nim
-index 266a245..a828ad2 100644
+index 266a245f..a828ad2d 100644
 --- a/patches/community/add_feature_autofix_author.nim
 +++ b/patches/community/add_feature_autofix_author.nim
 @@ -40,7 +40,7 @@ let byNumRe =
@@ -30,7 +30,7 @@ index 266a245..a828ad2 100644
    re2"""ownCreate:[\w$]+!==null&&![\w$]+\([\w$]+,[\w$]+\)&&!\(globalThis\.__cdbAutoFixAuthorAllowed\?\.\([\w$]+\.user\?\.login,[\w$]+\.hostname\)===true\)\?!1:void 0""",
  ]
 diff --git a/patches/community/add_feature_autofix_merge_ready.nim b/patches/community/add_feature_autofix_merge_ready.nim
-index bc4c196..eb57a0a 100644
+index bc4c1960..eb57a0ac 100644
 --- a/patches/community/add_feature_autofix_merge_ready.nim
 +++ b/patches/community/add_feature_autofix_merge_ready.nim
 @@ -34,7 +34,7 @@ const helper = staticRead("../../js/autofix_merge_ready.js")
@@ -69,7 +69,7 @@ index bc4c196..eb57a0a 100644
      if s.count(expected) != 1 or s.find(expected) != m.boundaries.a:
        raise newException(ValueError, "batch receipt injection differs; re-audit")
 diff --git a/patches/community/add_feature_autofix_post_merge.nim b/patches/community/add_feature_autofix_post_merge.nim
-index be5ea9e..5bcad9a 100644
+index be5ea9ed..5bcad9a8 100644
 --- a/patches/community/add_feature_autofix_post_merge.nim
 +++ b/patches/community/add_feature_autofix_post_merge.nim
 @@ -20,7 +20,7 @@ import regex
@@ -82,7 +82,7 @@ index be5ea9e..5bcad9a 100644
    "}}}async __cdbOriginalPostMergeSweep(){"
  
 diff --git a/scripts/tests/community/test-autofix-author.mjs b/scripts/tests/community/test-autofix-author.mjs
-index ef44754..6cb994f 100644
+index ef447543..6cb994fb 100644
 --- a/scripts/tests/community/test-autofix-author.mjs
 +++ b/scripts/tests/community/test-autofix-author.mjs
 @@ -109,8 +109,9 @@ try {
@@ -98,7 +98,7 @@ index ef44754..6cb994f 100644
  
    // Ownership/discovery sites: extract each patched expression from the patched
 diff --git a/scripts/tests/community/test-autofix-batch-receipts.mjs b/scripts/tests/community/test-autofix-batch-receipts.mjs
-index 65a09fd..8fd309c 100644
+index 65a09fd3..8fd309ce 100644
 --- a/scripts/tests/community/test-autofix-batch-receipts.mjs
 +++ b/scripts/tests/community/test-autofix-batch-receipts.mjs
 @@ -40,7 +40,7 @@ try {
@@ -129,7 +129,7 @@ index 65a09fd..8fd309c 100644
      const pieces = once.text.split(/\n\/\*__CDB_SPLIT__([^*\n]+?)__\*\/\n/).slice(1);
      assert.equal(pieces.length, chosen.length * 2, 'chunk boundary markers intact');
 diff --git a/scripts/tests/community/test-autofix-merge-ready.mjs b/scripts/tests/community/test-autofix-merge-ready.mjs
-index ae4756c..eb6f75e 100644
+index ae4756c6..eb6f75ea 100644
 --- a/scripts/tests/community/test-autofix-merge-ready.mjs
 +++ b/scripts/tests/community/test-autofix-merge-ready.mjs
 @@ -255,7 +255,7 @@ await test("compiled patch: gated, contained, idempotent wrapper over the real m
@@ -167,7 +167,7 @@ index ae4756c..eb6f75e 100644
  });
  await test("settings: bridge methods and the Community page row", async () => {
 diff --git a/scripts/tests/community/test-autofix-post-merge.mjs b/scripts/tests/community/test-autofix-post-merge.mjs
-index 866d94a..7f4b477 100644
+index 866d94a4..7f4b477e 100644
 --- a/scripts/tests/community/test-autofix-post-merge.mjs
 +++ b/scripts/tests/community/test-autofix-post-merge.mjs
 @@ -222,8 +222,8 @@ try {
