@@ -123,7 +123,7 @@ let
       # The user manager often carries the desktop session's variables (they
       # are imported at login). Display 2 must not see the user's own display.
       unset WAYLAND_DISPLAY WAYLAND_SOCKET DISPLAY XAUTHORITY SWAYSOCK I3SOCK \
-        NIRI_SOCKET HYPRLAND_INSTANCE_SIGNATURE DESKTOP_STARTUP_ID XDG_ACTIVATION_TOKEN
+        NIRI_SOCKET UMBRIEL_SOCKET HYPRLAND_INSTANCE_SIGNATURE DESKTOP_STARTUP_ID XDG_ACTIVATION_TOKEN
       export XDG_CURRENT_DESKTOP=sway XDG_SESSION_DESKTOP=sway XDG_SESSION_TYPE=wayland
 
       # Private session bus at a fixed address, so Claude's background-display
@@ -245,7 +245,7 @@ in
       description = ''
         Stable name of the display's Wayland socket in $XDG_RUNTIME_DIR (a
         symlink to sway's own wayland-N). Choose it in Settings -> Extra ->
-        Cowork (Linux) -> Computer Use on a background display.
+        Computer Use -> Computer Use on a background display.
       '';
     };
 

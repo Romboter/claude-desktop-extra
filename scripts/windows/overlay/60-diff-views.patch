@@ -1,5 +1,5 @@
 diff --git a/js/diff_views_main.js b/js/diff_views_main.js
-index 3214c79..93578a6 100644
+index 3214c79b..93578a68 100644
 --- a/js/diff_views_main.js
 +++ b/js/diff_views_main.js
 @@ -97,7 +97,7 @@

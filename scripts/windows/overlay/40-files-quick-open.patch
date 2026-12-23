@@ -1,5 +1,5 @@
 diff --git a/js/files_quick_open_main.js b/js/files_quick_open_main.js
-index a724043..d43f9db 100644
+index a724043c..d43f9db0 100644
 --- a/js/files_quick_open_main.js
 +++ b/js/files_quick_open_main.js
 @@ -13,7 +13,7 @@
@@ -12,7 +12,7 @@ index a724043..d43f9db 100644
    globalThis.__cdbFilesQuickOpenMain = true;
  
 diff --git a/js/files_quick_open_page.js b/js/files_quick_open_page.js
-index 938b9c6..08f42d1 100644
+index 938b9c6c..08f42d1e 100644
 --- a/js/files_quick_open_page.js
 +++ b/js/files_quick_open_page.js
 @@ -140,9 +140,21 @@
@@ -78,7 +78,7 @@ index 938b9c6..08f42d1 100644
      try { ctx.onPreview(abs, line); }
      catch (e) { warnOnce("onpreview-threw", "onPreview threw: " + ((e && e.message) || e)); hint("Could not open " + it.rel); return; }
 diff --git a/js/files_quick_open_worker.js b/js/files_quick_open_worker.js
-index 1433d10..550bce7 100644
+index 1433d109..550bce79 100644
 --- a/js/files_quick_open_worker.js
 +++ b/js/files_quick_open_worker.js
 @@ -76,7 +76,10 @@ function __cdbQoScorePath(path, pieces) {

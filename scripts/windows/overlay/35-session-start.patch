@@ -1,5 +1,5 @@
 diff --git a/js/session_start_permission.js b/js/session_start_permission.js
-index 1cf778e..bd0d1ef 100644
+index 1cf778e2..bd0d1ef0 100644
 --- a/js/session_start_permission.js
 +++ b/js/session_start_permission.js
 @@ -114,7 +114,7 @@
@@ -12,7 +12,7 @@ index 1cf778e..bd0d1ef 100644
      var store = globalThis.__cdbSessionStartPermission;
      if (!store || typeof eligible !== "function" || !ctx) return;
 diff --git a/patches/community/add_feature_session_start_always_allow.nim b/patches/community/add_feature_session_start_always_allow.nim
-index a3f6011..1182cdc 100644
+index a3f60111..1182cdc4 100644
 --- a/patches/community/add_feature_session_start_always_allow.nim
 +++ b/patches/community/add_feature_session_start_always_allow.nim
 @@ -334,7 +334,7 @@ proc apply*(input: string): string =
@@ -52,7 +52,7 @@ index a3f6011..1182cdc 100644
      ) and text[m.group(0)] == text[m.group(1)] and text[m.group(0)] == text[m.group(2)]
  
 diff --git a/scripts/tests/community/test-session-start-permission.mjs b/scripts/tests/community/test-session-start-permission.mjs
-index cd8dad4..7bdf968 100644
+index cd8dad4e..7bdf9680 100644
 --- a/scripts/tests/community/test-session-start-permission.mjs
 +++ b/scripts/tests/community/test-session-start-permission.mjs
 @@ -180,12 +180,13 @@ try {

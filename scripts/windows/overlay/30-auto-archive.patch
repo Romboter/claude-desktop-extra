@@ -1,5 +1,5 @@
 diff --git a/js/auto_archive_grace_web_main.js b/js/auto_archive_grace_web_main.js
-index da0cf33..6050928 100644
+index da0cf339..60509289 100644
 --- a/js/auto_archive_grace_web_main.js
 +++ b/js/auto_archive_grace_web_main.js
 @@ -15,9 +15,16 @@
@@ -21,7 +21,7 @@ index da0cf33..6050928 100644
    var _electron = require("electron");
    var _URL = require("url").URL;
 diff --git a/patches/community/add_feature_auto_archive_grace.nim b/patches/community/add_feature_auto_archive_grace.nim
-index 66746b6..d88dbe6 100644
+index 66746b6c..d88dbe6d 100644
 --- a/patches/community/add_feature_auto_archive_grace.nim
 +++ b/patches/community/add_feature_auto_archive_grace.nim
 @@ -94,17 +94,17 @@ proc apply*(input: string): string =
@@ -65,7 +65,7 @@ index 66746b6..d88dbe6 100644
  
    # What C, D, E and G sit in front of; asserted on the patched result too.
 diff --git a/scripts/tests/community/test-auto-archive-grace.mjs b/scripts/tests/community/test-auto-archive-grace.mjs
-index 99037e7..816a945 100644
+index 99037e72..816a945a 100644
 --- a/scripts/tests/community/test-auto-archive-grace.mjs
 +++ b/scripts/tests/community/test-auto-archive-grace.mjs
 @@ -225,7 +225,7 @@ await test("injected: a null lookup between sweeps keeps the deadline, OPEN clea

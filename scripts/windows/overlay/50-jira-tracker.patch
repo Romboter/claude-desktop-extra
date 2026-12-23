@@ -1,5 +1,5 @@
 diff --git a/js/jira_tracker_client.js b/js/jira_tracker_client.js
-index 1647048..32678d7 100644
+index 16470481..32678d7b 100644
 --- a/js/jira_tracker_client.js
 +++ b/js/jira_tracker_client.js
 @@ -1,6 +1,6 @@
@@ -11,7 +11,7 @@ index 1647048..32678d7 100644
    var SITE_RE = /^https:\/\/[a-z0-9][a-z0-9-]*\.atlassian\.net\/?$/;
    var CLOUD_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 diff --git a/js/jira_tracker_main.js b/js/jira_tracker_main.js
-index 43d18de..1a96f06 100644
+index 43d18def..1a96f064 100644
 --- a/js/jira_tracker_main.js
 +++ b/js/jira_tracker_main.js
 @@ -1,6 +1,6 @@
@@ -23,7 +23,7 @@ index 43d18de..1a96f06 100644
    globalThis.__cdbJiraTrackerMain = true;
  
 diff --git a/js/jira_tracker_prompt.js b/js/jira_tracker_prompt.js
-index b1adfb7..fd897b3 100644
+index b1adfb7d..fd897b3a 100644
 --- a/js/jira_tracker_prompt.js
 +++ b/js/jira_tracker_prompt.js
 @@ -1,6 +1,6 @@
@@ -35,7 +35,7 @@ index b1adfb7..fd897b3 100644
      "Work on Jira ticket {{key}}: {{summary}}",
      "Link: {{url}}",
 diff --git a/js/jira_tracker_send.js b/js/jira_tracker_send.js
-index 29cb199..5453aa5 100644
+index 29cb1996..5453aa5d 100644
 --- a/js/jira_tracker_send.js
 +++ b/js/jira_tracker_send.js
 @@ -1,6 +1,6 @@
@@ -47,7 +47,7 @@ index 29cb199..5453aa5 100644
    var NAVIGATE_TO_SESSION = true;
    var START_ATTENDED = true;
 diff --git a/js/jira_tracker_store.js b/js/jira_tracker_store.js
-index ab8797c..d6f3db3 100644
+index ab8797c8..d6f3db36 100644
 --- a/js/jira_tracker_store.js
 +++ b/js/jira_tracker_store.js
 @@ -1,6 +1,6 @@
@@ -84,7 +84,7 @@ index ab8797c..d6f3db3 100644
          s.folders[f.project] = f.path;
          s.folders = cleanFolders(s.folders);
 diff --git a/js/jira_tracker_view.js b/js/jira_tracker_view.js
-index d97fe8d..59b6a13 100644
+index d97fe8d0..59b6a135 100644
 --- a/js/jira_tracker_view.js
 +++ b/js/jira_tracker_view.js
 @@ -1,6 +1,6 @@
@@ -96,7 +96,7 @@ index d97fe8d..59b6a13 100644
    var SCRIPT_SLOT = "/*__CDB_JIRA_SCRIPT__*/";
    var HASH_SLOT = "__CDB_JIRA_SCRIPT_HASH__";
 diff --git a/scripts/tests/community/test-jira-client.mjs b/scripts/tests/community/test-jira-client.mjs
-index e926faf..ca0926e 100644
+index e926faf3..ca0926ec 100644
 --- a/scripts/tests/community/test-jira-client.mjs
 +++ b/scripts/tests/community/test-jira-client.mjs
 @@ -46,9 +46,10 @@ const tenantInfo = [at(SITE, "/_edge/tenant_info"), () => response(200, { cloudI
@@ -113,7 +113,7 @@ index e926faf..ca0926e 100644
    assert.equal(withSort("assignee = currentUser()", "updated"), "assignee = currentUser() ORDER BY updated DESC");
    assert.equal(withSort("assignee = currentUser()", "priority"), "assignee = currentUser() ORDER BY priority DESC, updated DESC");
 diff --git a/scripts/tests/community/test-jira-ipc.mjs b/scripts/tests/community/test-jira-ipc.mjs
-index c2d59ec..f99ba2a 100644
+index c2d59ecf..f99ba2ab 100644
 --- a/scripts/tests/community/test-jira-ipc.mjs
 +++ b/scripts/tests/community/test-jira-ipc.mjs
 @@ -233,8 +233,18 @@ try {
@@ -152,7 +152,7 @@ index c2d59ec..f99ba2a 100644
    await test("switch off: claude.ai and tracker channels refused, settings work, Test makes no network call", async () => {
      const w = world(path.join(temp, "w-off"));
 diff --git a/scripts/tests/community/test-jira-send.mjs b/scripts/tests/community/test-jira-send.mjs
-index 406b6a1..33c1ce4 100644
+index 406b6a1a..33c1ce4f 100644
 --- a/scripts/tests/community/test-jira-send.mjs
 +++ b/scripts/tests/community/test-jira-send.mjs
 @@ -39,9 +39,10 @@ await test("ticket text cannot close the data block early", () => {

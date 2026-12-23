@@ -1,28 +1,8 @@
 diff --git a/scripts/tests/community/test-cu-escape-abort.mjs b/scripts/tests/community/test-cu-escape-abort.mjs
-index a3c9aab..b28c0a8 100644
+index 81334f79..b20f229e 100644
 --- a/scripts/tests/community/test-cu-escape-abort.mjs
 +++ b/scripts/tests/community/test-cu-escape-abort.mjs
-@@ -362,6 +362,10 @@ if (process.argv[2] === "--version") {
-   if (m === "ignore") fs.writeFileSync(path.join(dir, "ignored"), "1");
-   log("start " + m + " args=" + process.argv.slice(2).join(" ") + " pid=" + process.pid + " parent=" + process.env.CLAUDE_CU_PARENT_PID + " profile=" + (process.env.CLAUDE_PROFILE || "") + " config=" + (process.env.CLAUDE_CONFIG_DIR || ""));
-   const out = (o) => process.stdout.write(JSON.stringify(o) + "\n");
-+  // Handlers before the first output: the parent may signal the moment it reads "ready" (a slow CPU
-+  // runs it before this script reaches a later process.on, and the default SIGTERM action kills the fake unlogged).
-+  process.on("SIGUSR1", () => { log("abort-sent"); out({ event: "abort" }); });
-+  process.on("SIGTERM", () => { log("SIGTERM"); if (m !== "ignore") process.exit(0); });
-   if (m === "armfail") { out({ event: "error", message: "Escape is already bound in sway's default mode (/home/u/.config/sway/config:12)" }); process.exit(2); }
-   if (m === "armfail-silent") process.exit(2);
-   const unsafe = m.startsWith("unsafe");
-@@ -375,8 +379,6 @@ if (process.argv[2] === "--version") {
-   if (fs.existsSync(path.join(dir, "escape-now"))) { log("abort-sent (model Escape on a fresh grab)"); out({ event: "abort" }); }
-   const alive = path.join(dir, "alive-" + process.pid);
-   if (m.endsWith("slowstop")) fs.writeFileSync(alive, "1");
--  process.on("SIGUSR1", () => { log("abort-sent"); out({ event: "abort" }); });
--  process.on("SIGTERM", () => { log("SIGTERM"); if (m !== "ignore") process.exit(0); });
-   if (m === "runtime") setTimeout(() => { out({ event: "error", message: "sway IPC socket closed" }); process.exit(1); }, 150);
-   let buf = "";
-   process.stdin.setEncoding("utf8");
-@@ -557,7 +559,8 @@ if (!escLoaded) {
+@@ -562,7 +562,8 @@ if (!escLoaded) {
  
    console.log("\n[c4] disarm escalation: stdin EOF, SIGTERM, SIGKILL; then a cleanup run (grace periods scaled)");
    {
@@ -32,7 +12,7 @@ index a3c9aab..b28c0a8 100644
      r.W.arm(() => {});
      await until(() => r.W.state().running && r.W.state().mechanism);
      r.W.disarm();
-@@ -571,13 +574,14 @@ if (!escLoaded) {
+@@ -576,13 +577,14 @@ if (!escLoaded) {
  
    console.log("\n[c5] app quit: stdin EOF + SIGTERM, never SIGKILL");
    {

@@ -1,5 +1,5 @@
 diff --git a/js/allow_non_anthropic_models.js b/js/allow_non_anthropic_models.js
-index dffbee5..1cabb5f 100644
+index dffbee5d..1cabb5f0 100644
 --- a/js/allow_non_anthropic_models.js
 +++ b/js/allow_non_anthropic_models.js
 @@ -34,7 +34,7 @@
@@ -12,7 +12,7 @@ index dffbee5..1cabb5f 100644
      return;
    }
 diff --git a/patches/community/add_feature_custom_models.nim b/patches/community/add_feature_custom_models.nim
-index b78f137..fadae6c 100644
+index b78f1370..fadae6c5 100644
 --- a/patches/community/add_feature_custom_models.nim
 +++ b/patches/community/add_feature_custom_models.nim
 @@ -538,7 +538,7 @@ const HOST_CALL =
