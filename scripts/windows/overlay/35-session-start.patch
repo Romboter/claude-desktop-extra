@@ -1,5 +1,5 @@
 diff --git a/js/session_start_permission.js b/js/session_start_permission.js
-index 1cf778e2..bd0d1ef0 100644
+index 1cf778e..bd0d1ef 100644
 --- a/js/session_start_permission.js
 +++ b/js/session_start_permission.js
 @@ -114,7 +114,7 @@
@@ -12,47 +12,20 @@ index 1cf778e2..bd0d1ef0 100644
      var store = globalThis.__cdbSessionStartPermission;
      if (!store || typeof eligible !== "function" || !ctx) return;
 diff --git a/patches/community/add_feature_session_start_always_allow.nim b/patches/community/add_feature_session_start_always_allow.nim
-index a3f60111..1182cdc4 100644
+index ecab333..e7cdbdb 100644
 --- a/patches/community/add_feature_session_start_always_allow.nim
 +++ b/patches/community/add_feature_session_start_always_allow.nim
-@@ -334,7 +334,7 @@ proc apply*(input: string): string =
-       ValueError, "session-start: native rule matcher is not exported from " & apiChunk
-     )
-   let startGates = input.findAll(
--    re2"""function ([\w$]+)\([\w$]+,[\w$]+,[\w$]+,[\w$]+,[\w$]+,[\w$]+\)\{if\(![\w$]+\.has\([\w$]+\)[^{}]*;return [\w$]+\.[\w$]+\([\w$]+\)\|\|[\w$]+\([\w$]+,[\w$]+,[\w$]+\)\|\|(?:[\w$]+\.[\w$]+\([\w$]+,[\w$]+\)\|\|)?[\w$]+\([\w$]+,[\w$]+,[\w$]+\)(?:\+[\w$]+\.[\w$]+\([\w$]+,[\w$]+\)>10|>=10)\}"""
-+    re2"""function ([\w$]+)\([\w$]+,[\w$]+,[\w$]+,[\w$]+,[\w$]+,[\w$]+\)\{if\(![\w$]+(?:\.[\w$]+)*\.has\([\w$]+\)[^{}]*;return [\w$]+\.[\w$]+\([\w$]+\)\|\|[\w$]+\([\w$]+,[\w$]+,[\w$]+\)\|\|(?:[\w$]+\.[\w$]+\([\w$]+,[\w$]+\)\|\|)?[\w$]+\([\w$]+,[\w$]+,[\w$]+\)(?:\+[\w$]+\.[\w$]+\([\w$]+,[\w$]+\)>10|>=10)\}"""
-   )
-   if startGates.len != 1:
-     raise newException(
-@@ -352,7 +352,7 @@ proc apply*(input: string): string =
-   # `let O=mf(s,n),k=this.refusalWhereNobodyAnswers(b,E,O);if(k)return k;let A=this.cardOfAsk(b,r,x,C);return this.raiseCard(b,A,{signal:a,...`
-   # (up to v19.9903.1 inline: `let F=(0,Q.randomUUID)(),I=t.Ut(),oe=ES(s?.toolUseID),...`).
-   let anchors = input.findAll(
--    re2"let ([\w$]+)=this\.cardOfAsk\(([\w$]+),([\w$]+),[\w$]+,[\w$]+\);return this\.raiseCard\(([\w$]+),([\w$]+),\{signal:([\w$]+),"
-+    re2"let ([\w$]+)=this\.cardOfAsk\(([\w$]+),([\w$]+),[\w$]+,[\w$]+\);return (?:[\w$]+\.[\w$]+\()?this\.raiseCard\(([\w$]+),([\w$]+),\{signal:([\w$]+),"
-   )
-   var hits = 0
-   var anchor = ""
-@@ -481,7 +481,7 @@ proc apply*(input: string): string =
+@@ -499,7 +499,7 @@ proc apply*(input: string): string =
      ) & "return true}"
    let injected =
      marker &
--    "if(process.platform===\"linux\"&&globalThis.__cdbSessionStartDialogEnabled?.()===true){let __cdbStartDeps=this.__cdbSessionStartDeps,__cdbStartResult=await (" &
-+    "if((process.platform===\"linux\"||process.platform===\"win32\")&&globalThis.__cdbSessionStartDialogEnabled?.()===true){let __cdbStartDeps=this.__cdbSessionStartDeps,__cdbStartResult=await (" &
-     helper & ")(" & data & "," & signal & "," & eligibility & ",{session:" & session &
-     ",sessionId:" & sid & ",mainWindow:()=>" & api & "." & mainExport &
-     ",place:()=>__cdbStartDeps.starts.firstUseSidePlace(" & sid & "," & tool & "," & data &
-@@ -490,7 +490,7 @@ proc apply*(input: string): string =
-   proc guarded(text: string): bool =
-     var m: RegexMatch2
-     text.find(
--      re2"[,\s]([\w$]+)=this\.refusalWhereNobodyAnswers\([\w$]+,[\w$]+,[\w$]+\);if\(([\w$]+)\)return ([\w$]+);$",
-+      re2"[,\s]([\w$]+)=this\.refusalWhereNobodyAnswers\([\w$]+,[\w$]+,[\w$]+(?:,[\w$]+&&![\w$]+)?\);if\(([\w$]+)\)return ([\w$]+);$",
-       m,
-     ) and text[m.group(0)] == text[m.group(1)] and text[m.group(0)] == text[m.group(2)]
- 
+-    "if(process.platform===\"linux\"&&globalThis.__cdbSessionStartDialogEnabled?.()===true){let __cdbStartDeps=this.__cdbSessionStartDeps,__cdbStartResult=await " &
++    "if((process.platform===\"linux\"||process.platform===\"win32\")&&globalThis.__cdbSessionStartDialogEnabled?.()===true){let __cdbStartDeps=this.__cdbSessionStartDeps,__cdbStartResult=await " &
+     answerNote & "((" & helper & ")(" & data & "," & signal & "," & eligibility &
+     ",{session:" & session & ",sessionId:" & sid & ",mainWindow:()=>" & api & "." &
+     mainExport & ",place:()=>__cdbStartDeps.starts.firstUseSidePlace(" & sid & "," & tool &
 diff --git a/scripts/tests/community/test-session-start-permission.mjs b/scripts/tests/community/test-session-start-permission.mjs
-index cd8dad4e..7bdf9680 100644
+index 3e5a922..8cda089 100644
 --- a/scripts/tests/community/test-session-start-permission.mjs
 +++ b/scripts/tests/community/test-session-start-permission.mjs
 @@ -180,12 +180,13 @@ try {
